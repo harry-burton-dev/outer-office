@@ -9,7 +9,7 @@ To build the flow, follow **[set-up-diary-sync.md](../../app/src/automate/guides
 | | |
 |---|---|
 | Trigger | Recurrence, every 30 minutes |
-| Step 1 | Office 365 Outlook **Send an HTTP request**: one `GET` to Microsoft Graph's `calendarView` for the principal's calendar |
+| Step 1 | Office 365 Outlook **Send an HTTP request**: one `GET` to Microsoft Graph's `events` list for the principal's calendar, filtered to the recurring series and the window's single meetings (the connector doesn't offer `calendarView`) |
 | Step 2 | **Create file**: the request's **Body**, unchanged, into `automate/inbox/diary-sync/<principal code>/` |
 | File name | The run's time in UTC, as `yyyyMMddTHHmmssZ.json`, for example `20261124T090000Z.json` |
 
@@ -21,6 +21,7 @@ Everything that used to be a flow step is now in the app (`app/src/automate/grap
 
 - **The window.** The app takes the run's time from the file name. It reads the window as 7 days before that UTC day to 60 days after it, which is what the flow's URL asks for. Events inside the window that are no longer in the file are marked gone.
 - **The fields.** It reads Graph's own shapes: `start.dateTime`, `location.displayName` and `organizer.emailAddress`.
+- **The events list.** `/events` gives each recurring series once, as its master with its `recurrence`. The app works out the occurrences in the window from it (`graph-recurrence.ts`), in the series' time zone when Graph names an IANA zone, otherwise the office's, with the same keys `calendarView` would give. The list doesn't say when a single occurrence was moved or cancelled, so those show at the series' usual time. A `calendarView` file is still read as before.
 - **Recurring meetings.** Graph gives each occurrence its own `iCalUId`. The app works out the series UID by zeroing the occurrence date inside that ID. That gives the UID Outlook writes in an `.ics` export, so a meeting keeps its notes whether it came from the sync or from an `.ics` file.
 - **Private items.** It masks or drops `private` and `confidential` items, whichever the office chose. Their real subject never reaches the diary.
 - **Cancelled meetings.** It leaves them out.
