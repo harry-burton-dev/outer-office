@@ -31,9 +31,12 @@ export function hoverLines(face: EventFace, event: Event | undefined, all: reado
 /** Wraps a block in its hover card; `open` is for keyboard focus, which the card follows too. */
 export function HoverCard({ lines, open, onOpenChange, children }: { lines: readonly string[]; open: boolean; onOpenChange(open: boolean): void; children: ReactElement }) {
   return (
-    <Tooltip open={open} onOpenChange={onOpenChange}>
-      <TooltipTrigger render={children} />
-      <TooltipContent side="right" className="flex-col items-start gap-0.5" data-hover-card="">
+    // Pressing a block closes its card, and no card opens while a button is held, so a drag isn't covered.
+    <Tooltip open={open} onOpenChange={(next, { event }) => onOpenChange(next && !(event instanceof MouseEvent && event.buttons !== 0))}>
+      {/* A pause before it opens, so passing over the week doesn't open a card on every block. */}
+      <TooltipTrigger delay={500} render={children} onPointerDown={() => onOpenChange(false)} />
+      {/* No open or close animation: a card left mid-animation by a quick pass was never removed, so cards piled up. */}
+      <TooltipContent side="right" className="flex-col items-start gap-0.5 data-open:animate-none data-closed:animate-none" data-hover-card="">
         {lines.map((line, i) => <span key={i} className={i === 0 ? "font-medium" : undefined}>{line}</span>)}
       </TooltipContent>
     </Tooltip>
