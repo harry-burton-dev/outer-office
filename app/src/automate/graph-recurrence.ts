@@ -23,8 +23,6 @@ const INDEX = { first: 0, second: 1, third: 2, fourth: 3, last: -1 } as const;
 const PATTERNS = new Set(["daily", "weekly", "absoluteMonthly", "relativeMonthly", "absoluteYearly", "relativeYearly"]);
 const RANGES = new Set(["endDate", "noEnd", "numbered"]);
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-/** A series longer than this many candidate days is stopped there: about 30 years of a daily meeting. */
-const MAX_STEPS = 11_000;
 
 const weekday = (date: string): number => new Date(`${date}T00:00:00Z`).getUTCDay();
 const daysInMonth = (year: number, month: number): number => new Date(Date.UTC(year, month, 0)).getUTCDate();
@@ -46,11 +44,13 @@ function onPattern(p: GraphRecurrence["pattern"], start: string, date: string): 
   const [year, month, day] = [Number(date.slice(0, 4)), Number(date.slice(5, 7)), Number(date.slice(8, 10))];
   /** The day of the month `dayOfMonth` falls on, or the month's last day when it is shorter (as Outlook does). */
   const absolute = () => day === Math.min(p.dayOfMonth ?? 1, daysInMonth(year, month));
-  /** Whether date is the index-th (or last) of the pattern's weekdays in its month. */
+  /** Whether date is the index-th (or last) day in its month that falls on any of the pattern's weekdays ("the first weekday"). */
   const relative = () => {
     if (!days.includes(weekday(date))) return false;
+    const matching: number[] = [];
+    for (let d = 1; d <= daysInMonth(year, month); d++) if (days.includes(weekday(ymd(year, month, d)))) matching.push(d);
     const which = INDEX[p.index ?? "first"];
-    return which === -1 ? day + 7 > daysInMonth(year, month) : Math.floor((day - 1) / 7) === which;
+    return (which === -1 ? matching[matching.length - 1] : matching[which]) === day;
   };
   switch (p.type) {
     case "daily":
@@ -73,16 +73,20 @@ function onPattern(p: GraphRecurrence["pattern"], start: string, date: string): 
 }
 
 /**
- * The start dates (YYYY-MM-DD, in the series' zone) of a series' occurrences up to `lastDate`,
- * counting from the range's start so a numbered range stops where Outlook's does.
+ * The start dates (YYYY-MM-DD, in the series' zone) of a series' occurrences from `firstDate` to `lastDate`.
+ * A numbered range is counted from its start, so it stops where Outlook's does; other ranges start at `firstDate`.
  */
-export function occurrenceDates(recurrence: GraphRecurrence, lastDate: string): string[] {
+export function occurrenceDates(recurrence: GraphRecurrence, lastDate: string, firstDate = recurrence.range.startDate): string[] {
   const { pattern, range } = recurrence;
   const end = range.type === "endDate" && range.endDate && range.endDate < lastDate ? range.endDate : lastDate;
-  const limit = range.type === "numbered" ? range.numberOfOccurrences ?? 0 : Infinity;
+  const numbered = range.type === "numbered";
+  const limit = numbered ? range.numberOfOccurrences ?? 0 : Infinity;
+  const begin = !numbered && firstDate > range.startDate ? firstDate : range.startDate;
   const dates: string[] = [];
-  for (let date = range.startDate, step = 0; date <= end && dates.length < limit && step < MAX_STEPS; date = addDays(date, 1), step++) {
-    if (onPattern(pattern, range.startDate, date)) dates.push(date);
+  for (let date = begin, counted = 0; date <= end && counted < limit; date = addDays(date, 1)) {
+    if (!onPattern(pattern, range.startDate, date)) continue;
+    counted++;
+    if (date >= firstDate) dates.push(date);
   }
   return dates;
 }
@@ -112,7 +116,9 @@ export function occurrencesIn(
   const time = first.allDay ? "00:00" : formatTime(new Date(firstStart).toISOString(), zone);
   const startOf = (date: string) => (first.allDay ? Date.parse(`${date}T00:00:00Z`) : Date.parse(instantIn(date, time, zone)));
   const lastDate = addDays(windowEnd.slice(0, 10), 1);
-  return occurrenceDates(recurrence, lastDate)
+  // A day either side of the window, for zones and for a meeting that started the day before.
+  const firstDate = addDays(new Date(Date.parse(windowStart) - Math.max(length, 0)).toISOString().slice(0, 10), -1);
+  return occurrenceDates(recurrence, lastDate, firstDate)
     .map((date) => startOf(date))
     .filter((start) => start < Date.parse(windowEnd) && start + Math.max(length, 1) > Date.parse(windowStart))
     .map((start) => ({ start: new Date(start).toISOString(), end: new Date(start + length).toISOString() }));
