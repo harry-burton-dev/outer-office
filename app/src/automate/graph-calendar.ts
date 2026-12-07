@@ -4,6 +4,7 @@
 // the shape check, the series UIDs and the field mapping. Masking private
 // items, keying and the diff stay in parseAutomate and the import. Pure.
 import type { DiaryEvent, DiaryPayload } from "@/import/parse-automate";
+import { occurrencesIn, readRecurrence, seriesZone } from "./graph-recurrence";
 
 /** The flow reads from this many days before the run's UTC day to this many after it. See docs/automate/README.md. */
 export const WINDOW_DAYS_BEFORE = 7;
@@ -127,7 +128,7 @@ function toDiaryEvent(raw: unknown): DiaryEvent | string {
 
 /** A diary-sync file's payload, or why it can't be used. */
 export function readGraphCalendar(
-  value: unknown, principal: string, fileName: string,
+  value: unknown, principal: string, fileName: string, officeZone = "UTC",
 ): { ok: true; generatedAt: string; payload: DiaryPayload; note?: string } | { ok: false; reason: string } {
   const generatedAt = stampOf(fileName);
   if (!generatedAt) return { ok: false, reason: `its name "${fileName}" is not the time the flow ran, as yyyyMMddTHHmmssZ.json` };
@@ -140,6 +141,7 @@ export function readGraphCalendar(
     events.push(event);
   }
   const window = windowOf(generatedAt);
+  if (isEventsList(value, events)) return fromEventsList(value, events, principal, generatedAt, window, officeZone);
   if (value["@odata.nextLink"] !== undefined) {
     // Outlook can split its answer into pages even with $top=999 (OUT-92). The
     // flow saves only the first page, so the app uses the part of the window it covers.
@@ -167,4 +169,43 @@ function firstPageEnd(events: readonly DiaryEvent[], windowStart: string): strin
   const end = last ? Math.floor(Date.parse(`${last.start.slice(0, 19)}Z`) / DAY_MS) * DAY_MS - DAY_MS : NaN;
   if (Number.isNaN(end) || end <= Date.parse(windowStart)) return { reason: `${pages}, too few to cover a whole day` };
   return new Date(end).toISOString();
+}
+
+/** Graph's /events list, not calendarView: it names /events, or gives a series as its master. */
+function isEventsList(value: Json, events: readonly DiaryEvent[]): boolean {
+  return /\/events\b/i.test(String(value["@odata.context"] ?? "")) || events.some((e) => e.type === "seriesMaster");
+}
+
+/**
+ * A file of Graph's /events list: single meetings, and each recurring series once as its
+ * master. The list ignores the window, so meetings outside it are dropped, and each master's
+ * occurrences in the window are worked out from its recurrence (graph-recurrence.ts).
+ */
+function fromEventsList(
+  value: Json, listed: readonly DiaryEvent[], principal: string, generatedAt: string,
+  window: { windowStart: string; windowEnd: string }, officeZone: string,
+): { ok: true; generatedAt: string; payload: DiaryPayload } | { ok: false; reason: string } {
+  if (value["@odata.nextLink"] !== undefined) {
+    return { ok: false, reason: `Outlook sent its events list in pages (${listed.length} events in the first), so some of the diary is missing. Add the $filter in the set-up guide to the flow's URL` };
+  }
+  const raws = value.value as Json[];
+  const from = Date.parse(window.windowStart);
+  const to = Date.parse(window.windowEnd);
+  const utc = (time: string) => Date.parse(/(Z|[+-]\d{2}:\d{2})$/i.test(time) ? time : `${time}Z`);
+  const events: DiaryEvent[] = [];
+  for (const [i, event] of listed.entries()) {
+    if (event.type !== "seriesMaster") {
+      if (utc(event.start) < to && Math.max(utc(event.end), utc(event.start) + 1) > from) events.push(event);
+      continue;
+    }
+    if (!event.id) return { ok: false, reason: "a recurring series has no id. Check the $select in the flow's URL" };
+    const recurrence = readRecurrence(raws[i]?.recurrence);
+    if (typeof recurrence === "string") return { ok: false, reason: recurrence };
+    const zone = seriesZone(recurrence, officeZone);
+    for (const { start, end } of occurrencesIn(recurrence, { start: event.start, end: event.end, allDay: event.isAllDay }, zone, window.windowStart, window.windowEnd)) {
+      events.push({ ...event, type: "occurrence", seriesMasterId: event.id, originalStart: start, start, end, timeZone: "UTC", id: null });
+    }
+  }
+  events.sort((a, b) => utc(a.start) - utc(b.start));
+  return { ok: true, generatedAt, payload: { principal, ...window, count: events.length, masters: mastersOf(events), events } };
 }

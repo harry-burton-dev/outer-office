@@ -140,3 +140,41 @@ describe("the widened $select (OUT-83)", () => {
     expect(e?.response).toBeUndefined();
   });
 });
+
+describe("a file of Graph's /events list, not calendarView", () => {
+  const SERIES = "040000008200E00074C5B7101A82E00800000000D0E1C4B2F25ADB01000000000000000010000000A1B2C3D4E5F60718293A4B5C6D7E8F90";
+  const base = { showAs: "busy", sensitivity: "normal", isAllDay: false, isCancelled: false, lastModifiedDateTime: "2026-10-01T09:00:00Z", subject: "Weekly review" };
+  const at = (dateTime: string) => ({ dateTime, timeZone: "UTC" });
+  const recurrence = { pattern: { type: "weekly", interval: 1, daysOfWeek: ["monday"], firstDayOfWeek: "sunday" }, range: { type: "noEnd", startDate: "2026-09-07", recurrenceTimeZone: "GMT Standard Time" } };
+  const master = { ...base, id: "AAMk-master", iCalUId: SERIES, type: "seriesMaster", start: at("2026-09-07T08:00:00.0000000"), end: at("2026-09-07T09:00:00.0000000"), recurrence };
+  const single = (id: string, start: string, end: string) => ({ ...base, id, iCalUId: `uid-${id}`, type: "singleInstance", subject: id, start: at(start), end: at(end) });
+  const list = (extra: object = {}) => ({ "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#users('a')/calendar/events", value: [master, single("old", "2020-01-06T10:00:00.0000000", "2020-01-06T11:00:00.0000000"), single("budget", "2026-11-04T10:00:00.0000000", "2026-11-04T11:00:00.0000000")], ...extra });
+
+  /** The same diary as calendarView gives it: each Monday's occurrence, with its own iCalUId and original start. */
+  const mondays = ["2026-10-12T08:00", "2026-10-19T08:00", "2026-10-26T09:00", "2026-11-02T09:00", "2026-11-09T09:00", "2026-11-16T09:00", "2026-11-23T09:00", "2026-11-30T09:00", "2026-12-07T09:00", "2026-12-14T09:00"];
+  const occurrence = (start: string) => {
+    const end = new Date(Date.parse(`${start}:00Z`) + 3_600_000).toISOString().slice(0, 16);
+    const day = start.slice(0, 10).split("-").map(Number) as [number, number, number];
+    const uid = `${SERIES.slice(0, 32)}${day[0].toString(16).toUpperCase().padStart(4, "0")}${day[1].toString(16).toUpperCase().padStart(2, "0")}${day[2].toString(16).toUpperCase().padStart(2, "0")}${SERIES.slice(40)}`;
+    return { ...base, id: `occ-${start}`, iCalUId: uid, type: "occurrence", seriesMasterId: "AAMk-master", originalStart: `${start}:00Z`, start: at(`${start}:00.0000000`), end: at(`${end}:00.0000000`) };
+  };
+  const view = { value: [...mondays.map(occurrence), single("budget", "2026-11-04T10:00:00.0000000", "2026-11-04T11:00:00.0000000")].sort((a, b) => a.start.dateTime.localeCompare(b.start.dateTime)) };
+  const keyed = ({ uid, recurrenceId, start, end, kind, seriesId, subject }: ImportedEvent) => ({ uid, recurrenceId, start, end, kind, seriesId, subject });
+
+  test("gives the same meetings, with the same keys, as calendarView: occurrences in the window, at 09:00 London across the clock change", () => {
+    const fromList = readGraphCalendar(list(), "PRINCIPAL-A", NAME, "Europe/London");
+    const fromView = readGraphCalendar(view, "PRINCIPAL-A", NAME, "Europe/London");
+    if (!fromList.ok || !fromView.ok) throw new Error("not read");
+    const events = parseAutomate(fromList.payload, MASK).events.map(keyed);
+    expect(events).toEqual(parseAutomate(fromView.payload, MASK).events.map(keyed));
+    expect(events.map((e) => e.subject)).not.toContain("old");
+    expect(events.filter((e) => e.kind === "occurrence")).toHaveLength(10);
+  });
+
+  test("is refused when Outlook sent it in pages, or a series has no recurrence, saying what to change", () => {
+    const paged = readGraphCalendar(list({ "@odata.nextLink": "https://graph.microsoft.com/next" }), "PRINCIPAL-A", NAME, "Europe/London");
+    expect(paged.ok || paged.reason).toMatch(/events list in pages.*\$filter/);
+    const bare = readGraphCalendar({ ...list(), value: [{ ...master, recurrence: undefined }] }, "PRINCIPAL-A", NAME, "Europe/London");
+    expect(bare.ok || bare.reason).toMatch(/Add recurrence to the \$select/);
+  });
+});

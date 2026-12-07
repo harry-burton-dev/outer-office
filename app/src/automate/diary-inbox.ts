@@ -34,7 +34,7 @@ export type InboxCache = Map<string, { size: number; lastModified: number; entry
 const isJson = (file: PlainFile): boolean => file.name.toLowerCase().endsWith(".json");
 
 /** The newest file of one principal's folder, or null when there is none or it is still arriving. */
-async function readFolder(files: PlainFiles, principal: string, cache: InboxCache): Promise<InboxEntry | null> {
+async function readFolder(files: PlainFiles, principal: string, cache: InboxCache, timeZone: string): Promise<InboxEntry | null> {
   // Names are yyyyMMddTHHmmssZ.json, so the last by name is the newest. A conflict copy sorts beside its original.
   const listed = (await files.list(`${DIARY_INBOX}/${principal}`)).filter(isJson);
   const newest = listed[listed.length - 1];
@@ -49,7 +49,7 @@ async function readFolder(files: PlainFiles, principal: string, cache: InboxCach
       // Still arriving, gone, or not readable just now: try again on the next tick.
       return null;
     }
-    const checked = readGraphCalendar(read.value, principal, newest.name);
+    const checked = readGraphCalendar(read.value, principal, newest.name, timeZone);
     entry = checked.ok
       ? { ok: true, update: { principal, path: newest.path, olderPaths, generatedAt: checked.generatedAt, payload: checked.payload, ...(checked.note ? { note: checked.note } : {}) } }
       : { ok: false, principal, path: newest.path, reason: checked.reason };
@@ -58,11 +58,11 @@ async function readFolder(files: PlainFiles, principal: string, cache: InboxCach
   return entry.ok ? { ok: true, update: { ...entry.update, olderPaths } } : entry;
 }
 
-/** One entry per principal folder that holds a diary file, sorted by principal. */
-export async function scanDiaryInbox(files: PlainFiles, cache: InboxCache): Promise<InboxEntry[]> {
+/** One entry per principal folder that holds a diary file, sorted by principal. `timeZone` is the office's. */
+export async function scanDiaryInbox(files: PlainFiles, cache: InboxCache, timeZone = "UTC"): Promise<InboxEntry[]> {
   const entries: InboxEntry[] = [];
   for (const principal of await files.listDirs(DIARY_INBOX)) {
-    const entry = await readFolder(files, principal, cache);
+    const entry = await readFolder(files, principal, cache, timeZone);
     if (entry) entries.push(entry);
   }
   return entries;

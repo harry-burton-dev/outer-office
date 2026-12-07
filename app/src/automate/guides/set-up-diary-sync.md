@@ -44,34 +44,36 @@ You need:
    **A.** Paste this, with the principal's email address in place of `jane.smith@yourorg.gov.uk`:
 
    ```text
-   https://graph.microsoft.com/v1.0/users/jane.smith@yourorg.gov.uk/calendar/calendarView?startDateTime=
+   https://graph.microsoft.com/v1.0/users/jane.smith@yourorg.gov.uk/calendar/events?$filter=type%20eq%20'seriesMaster'%20or%20end/dateTime%20gt%20'
    ```
 
    **B.** Expression:
 
    ```text
-   startOfDay(addDays(utcNow(),-7))
+   formatDateTime(addDays(utcNow(),-7),'yyyy-MM-ddT00:00:00')
    ```
 
    **C.** Paste:
 
    ```text
-   &endDateTime=
+   '%20and%20start/dateTime%20lt%20'
    ```
 
    **D.** Expression:
 
    ```text
-   startOfDay(addDays(utcNow(),60))
+   formatDateTime(addDays(utcNow(),60),'yyyy-MM-ddT00:00:00')
    ```
 
    **E.** Paste:
 
    ```text
-   &$top=999&$select=id,iCalUId,type,seriesMasterId,originalStart,start,end,isAllDay,isCancelled,subject,location,locations,organizer,categories,showAs,sensitivity,importance,createdDateTime,lastModifiedDateTime,attendees,responseStatus,isOnlineMeeting,onlineMeetingProvider,onlineMeeting,hasAttachments,webLink,isOrganizer,responseRequested,allowNewTimeProposals,body&$orderby=start/dateTime
+   '&$top=999&$select=id,iCalUId,type,seriesMasterId,originalStart,start,end,isAllDay,isCancelled,subject,location,locations,organizer,categories,showAs,sensitivity,importance,createdDateTime,lastModifiedDateTime,attendees,responseStatus,isOnlineMeeting,onlineMeetingProvider,onlineMeeting,hasAttachments,webLink,isOrganizer,responseRequested,allowNewTimeProposals,body,recurrence
    ```
 
-   When you've finished, the box reads: piece A, a purple `startOfDay(...)` token, `&endDateTime=`, a second purple token, then piece E. There are no spaces anywhere.
+   When you've finished, the box reads: piece A, a purple `formatDateTime(...)` token, piece C, a second purple token, then piece E. There are no spaces anywhere: `%20` stands for each space.
+
+   The filter asks for each recurring series once, and the single meetings in the app's window. The app works out each series' dates in the window from its `recurrence`. One limit: Outlook's events list doesn't say when one meeting of a series was moved or cancelled on its own, so the app shows it at the series' usual time.
 6. Leave **Body** empty. Leave **Content-Type** as it is.
 7. Under **Advanced parameters**, add the header `Prefer` with this value:
 
@@ -120,12 +122,14 @@ If something is wrong, the app says so in **Needs action** → **Diary update ca
 
 | What you see | What it means | What to do |
 |---|---|---|
-| **Send an HTTP request** fails with `403` or `ErrorAccessDenied` | Your account can't read that calendar through Outlook's connector | Ask the principal to share their calendar with you with **Can view all details**, or higher. Wait an hour and run the test again. If it still fails, the flow has to run under an account that owns the calendar: use `/me/calendar/calendarView` in piece A in place of `/users/…/calendar/calendarView`. |
+| **Send an HTTP request** fails with `403` or `ErrorAccessDenied` | Your account can't read that calendar through Outlook's connector | Ask the principal to share their calendar with you with **Can view all details**, or higher. Wait an hour and run the test again. If it still fails, the flow has to run under an account that owns the calendar: use `/me/calendar/events` in piece A in place of `/users/…/calendar/events`. |
 | **Send an HTTP request** fails with `400` and mentions the URI | A piece of the URI is wrong, or has a space in it | Compare the box with step 4.5. The two expressions must be purple tokens, not typed text. |
 | The action refuses the URI as not supported | The URI doesn't start with `/users/…/calendar/` or `/me/calendar/` | Use the URI in step 4.5 exactly. The connector only accepts addresses that start this way. |
 | **Create file** fails: folder not found | The folder isn't there, or the path was typed by hand | Make the folder (step 1), then pick it again with the folder icon. |
 | The Automate page says *Part of the diary* | Outlook split its answer into pages, even with `$top=999`. The flow saves only the first page, so the app updates only the days it covers | Check that piece E ends with `&$orderby=start/dateTime`. If it does and this keeps happening, the diary is too big for one page: tell the office's developer. |
 | The app says *Outlook sent the diary in pages … not in date order* | Piece E has no `&$orderby=start/dateTime` | Put piece E back exactly as given. |
 | The app says *an event has no …. Check the $select* | The `$select` list in piece E was changed | Put piece E back exactly as given. |
+| The app says *Outlook sent its events list in pages* | The URI has no `$filter`, so Outlook sent every meeting the calendar has ever held | Rebuild the URI from pieces A to E. If it keeps happening, tell the office's developer. |
+| The app says *a recurring series has no recurrence* | `recurrence` is missing from the end of piece E | Put piece E back exactly as given. |
 | The app says *it would mark N of M events gone, so it was held back* | The file is missing most of the diary, often because it was the wrong calendar | Check the email address in the URI. If the meetings really were deleted, import an `.ics` file and confirm. |
 | No file appears, but the flow ran | OneDrive hasn't synced it to your computer yet | Wait a few minutes. Check that `automate` is set to **Always keep on this device**. |

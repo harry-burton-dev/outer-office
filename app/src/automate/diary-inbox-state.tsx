@@ -47,13 +47,13 @@ export function DiaryInboxProvider({ canApply, timeZone, now, children }: DiaryI
     const files = plainFiles(AUTOMATE_FOLDER);
     const cache: InboxCache = new Map();
     return onTick(async () => {
-      const next = await scanDiaryInbox(files, cache);
+      const next = await scanDiaryInbox(files, cache, timeZone);
       const sig = signature(next);
       if (sig === last.current) return;
       last.current = sig;
       setEntries(next);
     });
-  }, [on, plainFiles, onTick]);
+  }, [on, plainFiles, onTick, timeZone]);
 
   const clear = useCallback(
     async (update: DiaryUpdate) => {
