@@ -43,12 +43,12 @@ function Entry({ face, shapes, time, timeZone, lines, more }: { face: EventFace;
         ? { className: "absolute inset-0", style: { background: face.lensFill } }
         : face.macro
           ? { className: "absolute inset-0 border border-dashed border-foreground/25 bg-foreground/[0.04]" }
-          : { className: `absolute inset-0 ${TONE_FILL[toneOf(face)]}` };
+          : { className: `absolute inset-0 ${TONE_FILL[toneOf(face)]}`, "data-tone": toneOf(face) };
   return (
     <div className="min-w-0 pl-2" data-ghost={face.ghost ? "" : undefined}>
       <span aria-hidden {...cover} />
-      {/* Routine blocks sit flush, without the colour stripe. */}
-      {(face.ghost || face.veil || face.lensFill || face.macro || toneOf(face) !== "routine") && <span aria-hidden className="absolute inset-y-1 left-1 w-[3px] rounded-full bg-(--fc-event-color)" />}
+      {/* Rack focus: no colour stripe; the tone carries the weight, and tags show as dots. Ghosts, veils and lenses keep it. */}
+      {(face.ghost || face.veil || face.lensFill) && <span aria-hidden className="absolute inset-y-1 left-1 w-[3px] rounded-full bg-(--fc-event-color)" />}
       {face.clash && (
         <span aria-hidden data-clash={face.clash.severity} title={`${CLASH_LABELS[face.clash.severity]} with ${face.clash.with.join(", ")}`} className={`absolute inset-y-0 right-0 w-1 rounded-r-[inherit] ${CLASH_EDGE[face.clash.severity]}`} />
       )}

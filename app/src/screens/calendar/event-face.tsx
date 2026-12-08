@@ -21,9 +21,9 @@ const ROUTINE_TITLE = /^\s*(reading|prep|admin|focus|personal|travel time)\b/i;
 export const toneOf = (face: EventFace): Tone =>
   face.clash?.severity === "hard" ? "clash" : face.hold || face.title === MASKED_TITLE || ROUTINE_TITLE.test(face.title) ? "routine" : "firm";
 const HATCH = "[background-image:repeating-linear-gradient(135deg,transparent_0_5px,rgba(248,81,73,0.22)_5px_7px)]";
-/** The surface drawn over the meeting's block. Dark values are the brief's; light ones keep the same order of emphasis. */
+/** The surface drawn over the meeting's block (a clash's glow is on the block itself, in index.css). Dark values are the brief's; light ones keep the same order of emphasis. */
 export const TONE_FILL: Record<Tone, string> = {
-  clash: `border border-[#CF222E] dark:border-[#F85149] bg-[rgba(207,34,46,0.08)] dark:bg-[rgba(248,81,73,0.16)] shadow-[0_0_8px_rgba(207,34,46,0.35)] dark:shadow-[0_0_10px_rgba(248,81,73,0.45)] ${HATCH}`,
+  clash: `border border-[#CF222E] dark:border-[#F85149] bg-[rgba(207,34,46,0.08)] dark:bg-[rgba(248,81,73,0.16)] ${HATCH}`,
   routine: "bg-[#F1F3F5] dark:bg-[#1C1E22]",
   firm: "bg-white dark:bg-[#2B323B] border-t-2 border-t-[#2563EB] dark:border-t-[#60A5FA] shadow-sm",
 };
@@ -65,7 +65,7 @@ export function EventFaceView({ face, shapes = [], time, timeZone = "UTC", lines
             {`P${face.priority}`}
           </span>
         )}
-        {face.tags.slice(1).map((tag) => <TagDot key={tag.id} colour={tag.colour} />)}
+        {face.tags.map((tag) => <TagDot key={tag.id} colour={tag.colour} />)}
         <span className={`min-w-0 font-medium leading-tight ${CLAMP[lines]} ${tone ? TONE_TITLE[tone] : ""}`}>{face.lensText ?? face.title}</span>
         {shapes.length > 0 && (
           <span className="ml-auto flex shrink-0 gap-0.5" data-card-shapes="">

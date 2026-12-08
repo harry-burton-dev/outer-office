@@ -161,3 +161,11 @@
 /* Rack focus grid (OUT-85): sub-hour slot lines fade to near-invisible. */
 [data-diary-calendar] .border-dotted { border-color: rgba(0, 0, 0, 0.04) !important; }
 .dark [data-diary-calendar] .border-dotted { border-color: rgba(255, 255, 255, 0.03) !important; }
+
+/* Rack focus: a hard clash glows. The block clips its own contents, so the glow goes on the block itself. */
+.group.overflow-hidden:has([data-tone="clash"]) {
+  box-shadow: 0 0 0 1px #CF222E, 0 0 10px rgba(207, 34, 46, 0.45);
+}
+.dark .group.overflow-hidden:has([data-tone="clash"]) {
+  box-shadow: 0 0 0 1px #F85149, 0 0 12px rgba(248, 81, 73, 0.55);
+}
