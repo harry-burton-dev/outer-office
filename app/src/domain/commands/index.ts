@@ -13,6 +13,7 @@ import { categorySave, tagRemove, tagSave, tagsSet } from "./tags";
 import { cardAdd, cardRemove, cardSet, cardUpdate, tabApply, tabCopyFrom, tabRemove, tabUpdate, tabTemplateRemove, tabTemplateSave, templateRemove, templateSave } from "./cards";
 import { proposalDrop, proposalMove, proposalMoveGroup, proposalNew, proposalWithdraw } from "./proposals";
 import { homeMarkSeen } from "./home";
+import { scheduleMarkSeen } from "./schedule";
 import { wizardApply } from "./wizard";
 import { suggestionDismiss, suggestionFromWizard, suggestionMake, suggestionTake } from "./suggestions";
 import { automateRecordRun } from "./automate";
@@ -69,6 +70,7 @@ export const commands = {
   coverSave,
   coverRemove,
   automateRecordRun,
+  scheduleMarkSeen,
   wizardApply,
   suggestionMake,
   suggestionTake,
@@ -124,6 +126,7 @@ export {
   coverSave,
   coverRemove,
   automateRecordRun,
+  scheduleMarkSeen,
 };
 export { wizardApply } from "./wizard";
 export { suggestionMake, suggestionTake, suggestionDismiss, suggestionFromWizard } from "./suggestions";
@@ -139,6 +142,7 @@ export type { TagSaveInput, TagRemoveInput, TagsSetInput, CategorySaveInput } fr
 export type { TemplateSaveInput, TabTemplateSaveInput, TabVia } from "./cards";
 export type { ProposalMoveInput, ProposalMoveGroupInput, ProposalWithdrawInput, ProposalNewInput, NewMeeting } from "./proposals";
 export type { HomeMarkSeenInput } from "./home";
+export type { ScheduleMarkSeenInput } from "./schedule";
 export type { WizardApplyInput } from "./wizard";
 export type { SuggestionMakeInput, SuggestionKind } from "./suggestions";
 export type { FlowRunInput, FlowOutcome } from "./automate";

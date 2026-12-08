@@ -6,6 +6,7 @@ import { ImportScreen } from "@/screens/import-screen";
 import { LogScreen } from "@/screens/log-screen";
 import { PrintScreen } from "@/screens/print-screen";
 import { SeriesScreen } from "@/screens/series-screen";
+import { ScheduleScreen } from "@/screens/schedule-screen";
 import { TaskListScreen } from "@/screens/task-list-screen";
 import { TagsScreen } from "@/tags/tags-screen";
 import { TemplatesScreen } from "@/cards/templates-screen";
@@ -25,6 +26,7 @@ function PrincipalScreen({ screen, principalId }: { screen: Exclude<Screen, Task
   if (screen === "log") return <LogScreen />;
   if (screen === "series") return <SeriesScreen />;
   if (screen === "print") return <PrintScreen key={principalId} principalId={principalId} />;
+  if (screen === "schedule") return <ScheduleScreen key={principalId} principalId={principalId} />;
   return <CalendarScreen />;
 }
 
