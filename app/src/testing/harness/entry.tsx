@@ -1,5 +1,7 @@
 // The harness page (see vite.config.js): CalendarScreen on the in-memory world, with
 // seven one-hour meetings a day, Monday to Friday of the current week, for one principal.
+// With ?app, the whole app frame on the three synthetic diaries (eight weeks each), with
+// the sync tick every second as the host runs it, to time screen switches.
 import { createRoot } from "react-dom/client";
 import { DataProvider } from "@trellis/framework";
 import css from "@/index.css?inline";
@@ -13,15 +15,21 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppProvider } from "@/app/app-state";
 import { CalendarScreen } from "@/screens/calendar-screen";
 import { syntheticEvent } from "@/screens/calendar/testing/events";
+import { AppFrame } from "@/app/app-frame";
+import { memoryPlainFiles } from "@/automate/testing/memory-plain-files";
+import { diffImport } from "@/import/diff";
+import { parseIcs } from "@/import/parse-ics";
+import { syntheticDiaries } from "@/import/testing/synthetic-diaries";
 
 const style = document.createElement("style");
 style.textContent = css;
 document.head.append(style);
 
 const now = new Date().toISOString();
+const whole = new URLSearchParams(location.search).has("app");
 const world = await makeTestWorld();
 const device = await world.device("user-a");
-ok(device, officeSave, { now, name: "Harness office", timezone: "UTC", dayStart: "08:00", dayEnd: "18:00", privatePolicy: "mask" });
+ok(device, officeSave, { now, name: "Harness office", timezone: whole ? "Europe/London" : "UTC", dayStart: "08:00", dayEnd: "18:00", privatePolicy: "mask", ...(whole && { automate: true }) });
 const principal = ok(device, principalSave, { now, code: "PRINCIPAL-A", title: "Principal A" });
 
 const monday = new Date();
@@ -36,16 +44,31 @@ const added: ImportedEvent[] = [];
 for (let day = 0; day < 5; day++) {
   for (const hour of [9, 10, 11, 13, 14, 15, 16]) added.push(syntheticEvent(`e${day}-${hour}`, { start: at(day, hour), end: at(day, hour + 1), subject: `Meeting ${day}-${hour}` }));
 }
-ok(device, importApply, {
-  now, principal, file: "harness.ics",
-  diff: { rangeStart: at(-7, 0), rangeEnd: at(14, 0), added, changed: [], gone: [], returned: [], unchanged: 0, skippedOlder: 0, droppedPrivate: 0, maskedPrivate: 0 },
-});
+if (whole) {
+  const ids: Record<string, string> = { "PRINCIPAL-A": principal };
+  for (const code of ["PRINCIPAL-B", "PRINCIPAL-C"]) ids[code] = ok(device, principalSave, { now, code, title: code });
+  const window = { timeZone: "Europe/London", windowStart: at(-60, 0), windowEnd: at(90, 0), privatePolicy: "mask" as const };
+  for (const file of syntheticDiaries(new Date())) {
+    const code = file.fileName.replace(/\.ics$/, "");
+    const id = ids[code];
+    if (!id) continue; // the -update files
+    ok(device, importApply, { now, principal: id, file: file.fileName, diff: diffImport([], parseIcs(file.text, window)) });
+  }
+} else {
+  ok(device, importApply, {
+    now, principal, file: "harness.ics",
+    diff: { rangeStart: at(-7, 0), rangeEnd: at(14, 0), added, changed: [], gone: [], returned: [], unchanged: 0, skippedOlder: 0, droppedPrivate: 0, maskedPrivate: 0 },
+  });
+}
+const files = memoryPlainFiles("automate");
+const listeners = new Set<() => void | Promise<void>>();
+if (whole) setInterval(() => { for (const listener of listeners) void listener(); }, 1000);
 
 const session: TrellisSession = {
   user: { id: "user-a", name: "User A" }, deviceId: "harness", folder: "Harness", version: "0.0.0-harness", builtAt: now,
   openInvite: () => undefined,
-  plainFiles: () => { throw new Error("the harness has no plain files"); },
-  onTick: () => () => undefined,
+  plainFiles: () => files,
+  onTick: (listener) => { listeners.add(listener); return () => void listeners.delete(listener); },
 };
 
 createRoot(document.getElementById("root")!).render(
@@ -54,7 +77,7 @@ createRoot(document.getElementById("root")!).render(
       <SessionContext.Provider value={session}>
         <TooltipProvider>
           <AppProvider>
-            <div style={{ height: "100vh" }}><CalendarScreen /></div>
+            {whole ? <AppFrame /> : <div style={{ height: "100vh" }}><CalendarScreen /></div>}
           </AppProvider>
         </TooltipProvider>
       </SessionContext.Provider>

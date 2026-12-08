@@ -2,7 +2,7 @@
 // a block shows its full title, time, place, tags and categories, card progress,
 // its clash partner and its place in its series ("3 of 8"). A masked engagement
 // shows only its title and time.
-import type { ReactElement } from "react";
+import { useState, type ReactElement } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatDay, formatTime } from "@/domain/dates";
 import type { Event } from "@/domain/selectors";
@@ -28,16 +28,23 @@ export function hoverLines(face: EventFace, event: Event | undefined, all: reado
   return lines;
 }
 
-/** Wraps a block in its hover card; `open` is for keyboard focus, which the card follows too. */
-export function HoverCard({ lines, open, onOpenChange, children }: { lines: readonly string[]; open: boolean; onOpenChange(open: boolean): void; children: ReactElement }) {
+/**
+ * Wraps a block in its hover card. Hover is the card's own state, so opening and closing
+ * one re-renders only that card, not the week: a slow week render left closing cards
+ * stranded on screen. `focused` opens it for keyboard focus too. `lines` is worked out
+ * only while the card is open.
+ */
+export function HoverCard({ lines, focused, children }: { lines: () => readonly string[]; focused: boolean; children: ReactElement }) {
+  const [hovered, setHovered] = useState(false);
+  const open = hovered || focused;
   return (
     // Pressing a block closes its card, and no card opens while a button is held, so a drag isn't covered.
-    <Tooltip open={open} onOpenChange={(next, { event }) => onOpenChange(next && !(event instanceof MouseEvent && event.buttons !== 0))}>
+    <Tooltip open={open} onOpenChange={(next, { event }) => setHovered(next && !(event instanceof MouseEvent && event.buttons !== 0))}>
       {/* A pause before it opens, so passing over the week doesn't open a card on every block. */}
-      <TooltipTrigger delay={500} render={children} onPointerDown={() => onOpenChange(false)} />
+      <TooltipTrigger delay={500} render={children} onPointerDown={() => setHovered(false)} />
       {/* No open or close animation: a card left mid-animation by a quick pass was never removed, so cards piled up. */}
       <TooltipContent side="right" className="flex-col items-start gap-0.5 data-open:animate-none data-closed:animate-none" data-hover-card="">
-        {lines.map((line, i) => <span key={i} className={i === 0 ? "font-medium" : undefined}>{line}</span>)}
+        {open && lines().map((line, i) => <span key={i} className={i === 0 ? "font-medium" : undefined}>{line}</span>)}
       </TooltipContent>
     </Tooltip>
   );

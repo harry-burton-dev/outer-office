@@ -7,8 +7,14 @@ const DAY_MS = 86_400_000;
 
 type Parts = Record<string, string>;
 
+// Making a formatter is slow, and the diary formats thousands of times a render, so each is made once.
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
 function partsIn(iso: string, zone: string, options: Intl.DateTimeFormatOptions): Parts {
-  const parts = new Intl.DateTimeFormat(LOCALE, { timeZone: zone, ...options }).formatToParts(new Date(iso));
+  const key = `${zone}|${JSON.stringify(options)}`;
+  let format = formatters.get(key);
+  if (!format) formatters.set(key, (format = new Intl.DateTimeFormat(LOCALE, { timeZone: zone, ...options })));
+  const parts = format.formatToParts(new Date(iso));
   return Object.fromEntries(parts.map((part) => [part.type, part.value]));
 }
 
