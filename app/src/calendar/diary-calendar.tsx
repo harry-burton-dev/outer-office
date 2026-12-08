@@ -23,8 +23,8 @@ export interface DiaryEvent {
   allDay: boolean;
   /** The event's colour, from its first tag. */
   colour?: string;
-  /** Its lane on a day that splits (see lanes.ts); left out keeps the full width. */
-  lane?: "primary" | "side";
+  /** Its lane on a day that splits (see lanes.ts): Primary, or column `col` of `cols` in the side lane. Left out keeps the full width. */
+  lane?: "primary" | { col: number; cols: number };
 }
 
 export type DiaryView = "day" | "week";
@@ -59,6 +59,8 @@ export interface DiaryCalendarProps {
   clashAt?: (id: string, start: string, end: string) => string | undefined;
   /** Told which entry has keyboard focus, or none, so its hover card can follow focus. */
   onFocusEntry?: (id: string | undefined) => void;
+  /** Days (YYYY-MM-DD in the zone) split into two lanes: each gets a faint band behind its side lane. */
+  splitDays?: readonly string[];
 }
 
 const VIEW_TYPES: Record<DiaryView, string> = { day: "timeGridDay", week: "timeGridWeek" };
@@ -160,10 +162,18 @@ export function diaryWindow(events: readonly DiaryEvent[], view: DiaryView, date
 }
 
 /** Timed events keep their UTC instants (FullCalendar shifts them into the zone); all-day events become the zone's calendar days. */
+/** The side lane shows at most this many columns side by side (index.css has a rule for each). */
+const SIDE_COLUMNS = 4;
+const laneClass = (lane: NonNullable<DiaryEvent["lane"]>): string => {
+  if (lane === "primary") return "oo-lane-primary";
+  const cols = Math.min(lane.cols, SIDE_COLUMNS);
+  return `oo-lane-side-${Math.min(lane.col, cols - 1)}-${cols}`;
+};
+
 function toInput({ id, title, start, end, allDay, colour, lane }: DiaryEvent, timeZone: string, movable: boolean): EventInput {
   const look = colour ? { color: colour, textColor: "var(--foreground)" } : {};
   // The lane class pins the event to its side of the day (index.css), over FullCalendar's own placement.
-  if (!allDay) return { id, title, start, end, allDay, startEditable: movable, durationEditable: false, ...look, ...(lane && { className: `oo-lane-${lane}` }) };
+  if (!allDay) return { id, title, start, end, allDay, startEditable: movable, durationEditable: false, ...look, ...(lane && { className: laneClass(lane) }) };
   return { id, title, start: dayIn(new Date(start), timeZone), end: dayIn(new Date(end), timeZone), allDay, editable: false, ...look };
 }
 
@@ -210,14 +220,18 @@ function shows(info: { currentStart: Date; currentEnd: Date }, date: string, tim
 /** The least height of one hour in the day and week grids, in pixels. */
 const HOUR_MIN_PX = 80;
 
-export function DiaryCalendar({ events, view, date, timeZone, dayStart, dayEnd, onEventClick, onNavigate, onViewChange, renderEvent, toolbarExtra, onMove, canMove, renderDayHeader, clashAt, onFocusEntry }: DiaryCalendarProps) {
+export function DiaryCalendar({ events, view, date, timeZone, dayStart, dayEnd, onEventClick, onNavigate, onViewChange, renderEvent, toolbarExtra, onMove, canMove, renderDayHeader, clashAt, onFocusEntry, splitDays }: DiaryCalendarProps) {
   const controller = useCalendarController();
   const byId = useMemo(() => new Map(events.map((event) => [event.id, event])), [events]);
   const moves = onMove !== undefined;
   const movable = (event: DiaryEvent) => moves && !event.allDay && (canMove?.(event.id) ?? true);
   const inputs = useMemo<EventInput[]>(
-    () => events.map((event) => toInput(event, timeZone, moves && !event.allDay && (canMove?.(event.id) ?? true))),
-    [events, timeZone, moves, canMove],
+    () => [
+      ...events.map((event) => toInput(event, timeZone, moves && !event.allDay && (canMove?.(event.id) ?? true))),
+      // A faint band behind the side lane of each split day (index.css), so the two lanes read apart.
+      ...(splitDays ?? []).map((day): EventInput => ({ id: `oo-split-${day}`, start: instantIn(day, "00:00", timeZone), end: instantIn(addDay(day, 1), "00:00", timeZone), allDay: false, display: "background", className: "oo-split-day" })),
+    ],
+    [events, timeZone, moves, canMove, splitDays],
   );
   const [keyMove, setKeyMove] = useState<KeyMove | null>(null);
   const keyTarget = keyMove ? byId.get(keyMove.id) : undefined;

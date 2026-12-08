@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRecords } from "@trellis/framework";
 import { PlusIcon } from "lucide-react";
-import { lanes } from "@/calendar/lanes";
+import { lanes, splitDays } from "@/calendar/lanes";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DiaryCalendar, viewRange, type DiaryEvent, type DiaryView } from "@/calendar/diary-calendar";
 import { Button } from "@/components/ui/button";
@@ -150,15 +150,18 @@ export function Diary({ principalId }: { principalId: string }) {
   // Two-lane days: Primary on the left, Holds / Clashes / Fringe on the right (calendar/lanes.ts).
   const dayStart = office?.dayStart || DEFAULT_DAY_START;
   const dayEnd = office?.dayEnd || DEFAULT_DAY_END;
-  const laneOf = useMemo(
-    () => lanes(data.events.map((e) => ({ id: e.id, start: e.start, end: e.end, allDay: e.allDay, hold: data.faces.get(e.id)?.hold === true })), timezone, dayStart, dayEnd),
-    [data, timezone, dayStart, dayEnd],
+  const laneEntries = useMemo(
+    () => data.events.map((e) => ({ id: e.id, start: e.start, end: e.end, allDay: e.allDay, hold: data.faces.get(e.id)?.hold === true })),
+    [data],
   );
+  const laneOf = useMemo(() => lanes(laneEntries, timezone, dayStart, dayEnd), [laneEntries, timezone, dayStart, dayEnd]);
+  const split = useMemo(() => [...splitDays(laneEntries, laneOf, timezone)], [laneEntries, laneOf, timezone]);
   const shownEvents = useMemo(
     () => data.events.flatMap((e) => {
       const lane = laneOf.get(e.id);
       if (lane?.lane === "hidden") return [];
-      return [lane ? { ...e, lane: lane.lane } : e];
+      if (!lane) return [e];
+      return [{ ...e, lane: lane.lane === "primary" ? ("primary" as const) : { col: lane.col, cols: lane.cols } }];
     }),
     [data, laneOf],
   );
@@ -415,6 +418,7 @@ export function Diary({ principalId }: { principalId: string }) {
         onMove={isViewer ? onSuggestMove : onMove}
         canMove={canMove}
         clashAt={clashAt}
+        splitDays={split}
         onFocusEntry={setCardFor}
         renderDayHeader={layer === "graveyard" ? undefined : renderDayHeader}
         toolbarExtra={

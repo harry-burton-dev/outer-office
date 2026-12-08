@@ -80,7 +80,8 @@ function isOn(event: Event, date: string, zone: string): boolean {
   return first <= date && (date < last || first === last);
 }
 
-const namesOf = (lines: string | undefined): string[] =>
+/** Names from attendee lines ("Sam Lee <sam@x> · accepted"), without addresses or responses. */
+export const namesOf = (lines: string | undefined): string[] =>
   (lines ?? "").split("\n").map((line) => (line.split(" · ")[0] ?? "").replace(/ <.*>$/, "").trim()).filter(Boolean);
 
 function fieldText(field: TemplateField, value: string, nameOf: (id: string) => string): string {

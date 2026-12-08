@@ -102,15 +102,16 @@ const config = {
       fields: { series: str, tags: str, quiet: bool, priority: num },
     },
     overlays: {
-      version: 5,
+      version: 6,
       // Version 2: tags, comma-separated tag ids (OUT-76).
       // Version 3: archived, when the office archived the event ("" when it is not).
       // Version 4: archiveReason, why it was archived (OUT-66; "" when it is not).
       // Version 5 (OUT-84): quiet (never clashes), parent (the event it is linked
       // under, or ""), and priority (1 to 4, the task scale; 4 is none set).
+      // Version 6 (OUT-85): held, the office treats it as a hold whatever Outlook shows.
       fields: {
         event: str, prep: str, flagged: bool, prepOwner: askStr, notes: "text", outcome: "text", tags: str, archived: str, archiveReason: str,
-        quiet: bool, parent: str, priority: num,
+        quiet: bool, parent: str, priority: num, held: bool,
       },
     },
     // The office's tags, shared by tasks and events (OUT-76). An event also
@@ -238,6 +239,7 @@ const config = {
       2: (record) => ({ ...record, archived: record.archived ?? "" }),
       3: (record) => ({ ...record, archiveReason: record.archiveReason ?? (record.archived ? "unknown" : "") }),
       4: (record) => ({ ...record, quiet: record.quiet ?? false, parent: record.parent ?? "", priority: record.priority ?? 4 }),
+      5: (record) => ({ ...record, held: record.held ?? false }),
     },
     proposals: {
       1: (record) => ({

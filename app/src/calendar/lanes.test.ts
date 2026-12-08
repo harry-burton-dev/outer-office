@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
-import { isHoldTitle, lanes, type LaneEntry } from "./lanes";
+import { isHoldTitle, lanes, splitDays, type LaneEntry } from "./lanes";
 
 const at = (day: number, clock: string) => `2026-12-${String(day).padStart(2, "0")}T${clock}:00.000Z`;
 const entry = (id: string, day: number, from: string, to: string, over: Partial<LaneEntry> = {}): LaneEntry =>
@@ -30,7 +30,7 @@ describe("lanes", () => {
 
   test("the later of two overlapping meetings goes to the side lane, and so does a hold", () => {
     expect(laneOf("roundtable")).toMatchObject({ lane: "side" });
-    expect(laneOf("budget")).toMatchObject({ lane: "side" });
+    expect(laneOf("budget")).toMatchObject({ lane: "hidden" });
     expect(laneOf("press")).toMatchObject({ lane: "side" });
     expect(laneOf("speech")).toMatchObject({ lane: "side" });
   });
@@ -40,13 +40,30 @@ describe("lanes", () => {
   });
 
   test("in the side lane, a meeting that overlaps one shown collapses into its +N more", () => {
-    // Roundtable and Investor call start together; the longer Roundtable shows, and the call
-    // and the 11:00 hold, which both overlap it, collapse under it. Budget check-in starts as
-    // Roundtable ends, so it shows.
-    expect(laneOf("roundtable")).toEqual({ lane: "side", more: ["investor", "hold"] });
+    // Roundtable and Investor call start together; the longer Roundtable shows and the call
+    // collapses under it. Budget check-in overlaps the 11:00 hold, which shows, so it collapses there.
+    expect(laneOf("roundtable")).toMatchObject({ lane: "side", more: ["investor"] });
     expect(laneOf("investor")).toEqual({ lane: "hidden", under: "roundtable" });
-    expect(laneOf("hold")).toEqual({ lane: "hidden", under: "roundtable" });
-    expect(laneOf("budget")).toEqual({ lane: "side", more: [] });
+    expect(laneOf("hold")).toMatchObject({ lane: "side", more: ["budget"] });
+    expect(laneOf("budget")).toEqual({ lane: "hidden", under: "hold" });
+  });
+
+  test("a hold never collapses: overlapping side entries sit side by side", () => {
+    expect(laneOf("roundtable")).toMatchObject({ col: 0, cols: 2 });
+    expect(laneOf("hold")).toMatchObject({ col: 1, cols: 2 });
+    expect(laneOf("speech")).toMatchObject({ col: 0, cols: 1 });
+    const holds = [entry("h1", 11, "10:00", "11:00", { hold: true }), entry("h2", 11, "10:00", "11:00", { hold: true }), entry("h3", 11, "10:30", "11:30", { hold: true })];
+    const all = lanes(holds, "UTC", "08:00", "18:00");
+    expect(["h1", "h2", "h3"].map((id) => all.get(id))).toEqual([
+      { lane: "side", more: [], col: 0, cols: 3 },
+      { lane: "side", more: [], col: 1, cols: 3 },
+      { lane: "side", more: [], col: 2, cols: 3 },
+    ]);
+  });
+
+  test("splitDays names the days with a side lane", () => {
+    const all = [...WEDNESDAY, ...QUIET_THURSDAY];
+    expect([...splitDays(all, lanes(all, "UTC", "08:00", "18:00"), "UTC")]).toEqual(["2026-12-09"]);
   });
 
   test("a day with nothing for the side lane does not split", () => {

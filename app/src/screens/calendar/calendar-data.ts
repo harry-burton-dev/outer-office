@@ -52,7 +52,7 @@ export interface EventFace {
   proposed?: boolean;
   /** Archived by the office: in the graveyard, and can be brought back. */
   archived?: boolean;
-  /** Provisional: shown as tentative in Outlook, or titled "Hold …". */
+  /** Provisional: shown as tentative in Outlook, held by the office, or titled "Hold …". */
   hold?: boolean;
   /** On the Proposed layer: how much the live diary behind is veiled, 0 to 1. */
   veil?: number;
@@ -176,7 +176,7 @@ export function diaryData(events: readonly Event[], overlays: readonly Overlay[]
     const layerMarks: Mark[] = e.masked === true ? [] : quiet ? ["Quiet"] : [...(outside(e) ? ["Outside its parent" as const] : []), ...marksFor(e, overlay)];
     const marks = [...lead, ...layerMarks].slice(0, MAX_MARKS);
     const face: EventFace = { title: titleOf(e), marks, tags: own, ownTags: overlay?.tags ?? "", ghost, proposed, archived };
-    if (e.showAs === "tentative" || (e.masked !== true && isHoldTitle(e.subject ?? ""))) face.hold = true;
+    if (e.showAs === "tentative" || overlay?.held === true || (e.masked !== true && isHoldTitle(e.subject ?? ""))) face.hold = true;
     const clash = ghost ? undefined : clashOf.get(e.id);
     if (clash) face.clash = { severity: clash.severity, with: clash.with.map((other: string) => titleOf(realById.get(other) ?? e)) };
     const priority = overlay?.priority;

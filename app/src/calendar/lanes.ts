@@ -4,8 +4,9 @@
 //
 // The side lane takes: holds (tentative, or a title starting "Hold"); the later of
 // any two meetings that overlap (the shorter if they start together); and meetings
-// that start before or end after the office day. In the side lane, a meeting that
-// overlaps one already shown collapses into that one's "+N more".
+// that start before or end after the office day. In the side lane a hold always shows:
+// overlapping holds sit side by side in it. Any other meeting that overlaps one
+// already shown collapses into that one's "+N more".
 import { dateIn, formatTime } from "@/domain/dates";
 
 export interface LaneEntry {
@@ -19,8 +20,8 @@ export interface LaneEntry {
 export type Lane =
   /** Primary, on a day that splits. */
   | { lane: "primary" }
-  /** The side lane, with the ids collapsed into its "+N more". */
-  | { lane: "side"; more: string[] }
+  /** The side lane, with the ids collapsed into its "+N more"; column `col` of `cols` side by side in it. */
+  | { lane: "side"; more: string[]; col: number; cols: number }
   /** Collapsed into the side entry `under`. */
   | { lane: "hidden"; under: string };
 
@@ -58,15 +59,28 @@ export function lanes(entries: readonly LaneEntry[], zone: string, dayStart: str
     const side = day.filter((e) => e.hold || fringe(e) || day.some((other) => other !== e && overlaps(e, other) && loses(e, other)));
     if (side.length === 0) continue;
     for (const e of day) if (!side.includes(e)) out.set(e.id, { lane: "primary" });
-    const shown: { entry: LaneEntry; more: string[] }[] = [];
+    const shown: { entry: LaneEntry; more: string[]; col: number; cols: number }[] = [];
     for (const e of [...side].sort((a, b) => (loses(a, b) ? 1 : -1))) {
-      const host = shown.find((s) => overlaps(s.entry, e));
+      const host = e.hold ? undefined : shown.find((s) => overlaps(s.entry, e));
       if (host) {
         host.more.push(e.id);
         out.set(e.id, { lane: "hidden", under: host.entry.id });
-      } else shown.push({ entry: e, more: [] });
+        continue;
+      }
+      // The first column no overlapping shown entry uses; every entry it touches shares the widest count.
+      const touching = shown.filter((s) => overlaps(s.entry, e));
+      let col = 0;
+      while (touching.some((s) => s.col === col)) col += 1;
+      const cols = Math.max(col + 1, ...touching.map((s) => s.cols));
+      for (const s of touching) s.cols = cols;
+      shown.push({ entry: e, more: [], col, cols });
     }
-    for (const s of shown) out.set(s.entry.id, { lane: "side", more: s.more });
+    for (const s of shown) out.set(s.entry.id, { lane: "side", more: s.more, col: s.col, cols: s.cols });
   }
   return out;
+}
+
+/** The days (YYYY-MM-DD in the zone) that split, from what lanes() returned. */
+export function splitDays(entries: readonly LaneEntry[], laneOf: ReadonlyMap<string, Lane>, zone: string): Set<string> {
+  return new Set(entries.filter((e) => laneOf.has(e.id)).map((e) => dateIn(e.start, zone)));
 }

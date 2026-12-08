@@ -25,6 +25,8 @@ export interface OverlaySetInput {
   archiveReason?: string;
   /** A quiet engagement never clashes (OUT-84). */
   quiet?: boolean;
+  /** The office treats it as a hold: drawn as one, and its clashes are soft. Outlook is untouched. */
+  held?: boolean;
   /** 1 to 4, the task scale: 1 is the highest, 4 is none set (D14). */
   priority?: number;
   /** The engagement to link this one under, or "" to unlink (5.2). */
@@ -70,6 +72,7 @@ export const overlaySet = defineCommand("overlay.set", (tx: Tx, input: OverlaySe
     archived: optionalBoolean(tx, input.archived, "Archived") === undefined ? undefined : input.archived ? now : "",
     archiveReason: input.archived === undefined ? undefined : input.archived ? checkReason(tx, input.archiveReason) : "",
     quiet: optionalBoolean(tx, input.quiet, "Quiet"),
+    held: optionalBoolean(tx, input.held, "Held"),
     priority: checkPriority(tx, input.priority),
     parent: checkParent(tx, event, input.parent),
   });
@@ -78,7 +81,7 @@ export const overlaySet = defineCommand("overlay.set", (tx: Tx, input: OverlaySe
   if (current?._deleted) tx.restore("overlays", id);
   const before = { prep: current?.prep ?? "none", flagged: current?.flagged ?? false };
   const after = { prep: fields.prep ?? before.prep, flagged: fields.flagged ?? before.flagged };
-  tx.put("overlays", id, current ? fields : { prep: "none", flagged: false, quiet: false, parent: "", priority: 4, ...fields, event: eventId });
+  tx.put("overlays", id, current ? fields : { prep: "none", flagged: false, quiet: false, parent: "", priority: 4, held: false, ...fields, event: eventId });
   logChange(tx, now, event, before, after);
   logLayer(tx, now, event, current, fields);
   const wasArchived = Boolean(current?.archived);
@@ -119,11 +122,13 @@ function checkParent(tx: Tx, child: Event, value: unknown): string | undefined {
   return parentId;
 }
 
-/** One log row for each change to quiet, priority or the link. */
-function logLayer(tx: Tx, now: string, event: { id: string; principal?: string }, current: { quiet?: boolean; priority?: number; parent?: string } | undefined, fields: { quiet?: boolean; priority?: number; parent?: string }): void {
+/** One log row for each change to quiet, held, priority or the link. */
+function logLayer(tx: Tx, now: string, event: { id: string; principal?: string }, current: { quiet?: boolean; held?: boolean; priority?: number; parent?: string } | undefined, fields: { quiet?: boolean; held?: boolean; priority?: number; parent?: string }): void {
   const base = { area: "overlay" as const, principal: event.principal ?? "", event: event.id };
   const quiet = current?.quiet ?? false;
   if (fields.quiet !== undefined && fields.quiet !== quiet) writeLog(tx, now, { ...base, kind: "quiet", from: String(quiet), to: String(fields.quiet) });
+  const held = current?.held ?? false;
+  if (fields.held !== undefined && fields.held !== held) writeLog(tx, now, { ...base, kind: "held", from: String(held), to: String(fields.held) });
   const priority = current?.priority ?? 4;
   if (fields.priority !== undefined && fields.priority !== priority) writeLog(tx, now, { ...base, kind: "priority", from: String(priority), to: String(fields.priority) });
   const parent = current?.parent ?? "";

@@ -1,5 +1,6 @@
-// The diary for the chosen principal: day and week, read-only, or the same
-// meetings as a list to search, filter and sort. Clicking an event opens the
+// The diary for the chosen principal: day and week, read-only; the week as a
+// timeline or a triage stream for clearing clashes; or the same meetings as a list
+// to search, filter and sort. Clicking an event opens the
 // engagement panel. The header names the principal and the latest import; with
 // no events at all it points to the Import screen.
 import { useState } from "react";
@@ -14,8 +15,11 @@ import { formatDay, formatTime } from "@/domain/dates";
 import { hasAnyEvent, latestImport } from "./calendar/calendar-data";
 import { Diary } from "./calendar/diary";
 import { EventList } from "./calendar/event-list";
+import { Timeline } from "./calendar/timeline";
+import { Triage } from "./calendar/triage";
 
-type View = "diary" | "list";
+type View = "diary" | "timeline" | "triage" | "list";
+const VIEWS: readonly View[] = ["diary", "timeline", "triage", "list"];
 
 const TITLE = "Calendar";
 
@@ -43,15 +47,21 @@ export function CalendarScreen() {
   if (principalId === null) return <PageHeader title={TITLE} />;
   const any = hasAnyEvent(events, principalId);
   const switcher = any ? (
-    <ToggleGroup aria-label="View" variant="outline" size="sm" spacing={0} value={[view]} onValueChange={(next: unknown[]) => (next[0] === "diary" || next[0] === "list") && setView(next[0])}>
+    <ToggleGroup aria-label="View" variant="outline" size="sm" spacing={0} value={[view]} onValueChange={(next: unknown[]) => VIEWS.includes(next[0] as View) && setView(next[0] as View)}>
       <ToggleGroupItem value="diary" className={SELECTED}>Diary</ToggleGroupItem>
+      <ToggleGroupItem value="timeline" className={SELECTED}>Timeline</ToggleGroupItem>
+      <ToggleGroupItem value="triage" className={SELECTED}>Triage</ToggleGroupItem>
       <ToggleGroupItem value="list" className={SELECTED}>List</ToggleGroupItem>
     </ToggleGroup>
   ) : undefined;
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader title={TITLE} description={line || undefined} actions={switcher} />
-      {!any ? <NoCalendar /> : view === "list" ? <EventList key={principalId} principalId={principalId} /> : <Diary principalId={principalId} />}
+      {!any ? <NoCalendar />
+        : view === "list" ? <EventList key={principalId} principalId={principalId} />
+        : view === "timeline" ? <Timeline key={principalId} principalId={principalId} />
+        : view === "triage" ? <Triage key={principalId} principalId={principalId} />
+        : <Diary principalId={principalId} />}
     </div>
   );
 }

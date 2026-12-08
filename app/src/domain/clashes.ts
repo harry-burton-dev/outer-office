@@ -4,7 +4,7 @@
 import { dateIn } from "./dates";
 import type { Event, Overlay } from "./selectors";
 
-/** Hard: both busy, out of office or working elsewhere. Soft: either is tentative. Away: an all-day out-of-office day with a timed engagement. */
+/** Hard: both busy, out of office or working elsewhere. Soft: either is tentative, or held by the office. Away: an all-day out-of-office day with a timed engagement. */
 export type ClashSeverity = "hard" | "soft" | "away";
 export const CLASH_SEVERITIES: readonly ClashSeverity[] = ["hard", "soft", "away"];
 
@@ -25,7 +25,6 @@ const ms = (iso: string): number => Date.parse(iso);
 
 /** Free never clashes. Anything else Outlook can show (busy, tentative, out of office, working elsewhere) does. */
 export const occupies = (event: Event): boolean => event.showAs !== "free";
-const isTentative = (event: Event): boolean => event.showAs === "tentative";
 
 /** The live overlay of each event, by event id. */
 export const overlaysByEvent = (overlays: readonly Overlay[]): Map<string, Overlay> =>
@@ -55,6 +54,7 @@ export function clashes(events: readonly Event[], overlays: readonly Overlay[], 
   const overlayOf = overlaysByEvent(overlays);
   const parentOf = (e: Event) => overlayOf.get(e.id)?.parent ?? "";
   const linked = (a: Event, b: Event) => parentOf(a) === b.id || parentOf(b) === a.id;
+  const isTentative = (e: Event) => e.showAs === "tentative" || overlayOf.get(e.id)?.held === true;
   const eligible = inDiary(events, overlayOf).filter((e) => occupies(e) && overlayOf.get(e.id)?.quiet !== true);
   const byPrincipal = new Map<string, Timed[]>();
   for (const e of eligible) byPrincipal.set(e.principal ?? "", [...(byPrincipal.get(e.principal ?? "") ?? []), e]);

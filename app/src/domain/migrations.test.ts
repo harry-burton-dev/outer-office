@@ -21,6 +21,10 @@ test("an overlay stored before quiet, links and priority reads loud, unlinked an
   expect(overlays[4]({ event: "e1", quiet: true, parent: "e2", priority: 1 })).toMatchObject({ quiet: true, parent: "e2", priority: 1 });
 });
 
+test("an overlay stored before held reads as not held", () => {
+  expect(overlays[5]({ event: "e1", quiet: true })).toEqual({ event: "e1", quiet: true, held: false });
+});
+
 test("an office stored before the day summary reads with a 4-hour run and 30-minute place changes", () => {
   expect(config.migrations.office[2]({ name: "O" })).toEqual({ name: "O", longRunHours: 4, placeChangeMinutes: 30 });
   expect(config.migrations.office[2]({ longRunHours: 6, placeChangeMinutes: 0 })).toEqual({ longRunHours: 6, placeChangeMinutes: 0 });

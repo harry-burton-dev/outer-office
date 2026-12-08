@@ -24,7 +24,7 @@ export const TONE_FILL: Record<Tone, string> = {
   firm: "border border-[rgba(56,139,253,0.45)] bg-[rgba(56,139,253,0.14)]",
 };
 const TONE_TITLE: Record<Tone, string> = { clash: "text-red-800 dark:text-red-100", hold: "text-amber-900 dark:text-amber-100", firm: "" };
-const TONE_TIME: Record<Tone, string> = { clash: "text-red-800/75 dark:text-red-200/75", hold: "text-amber-900/75 dark:text-amber-200/75", firm: "text-sky-900/70 dark:text-sky-200/70" };
+const TONE_TIME: Record<Tone, string> = { clash: "text-red-800 dark:text-red-200/75", hold: "text-amber-900 dark:text-amber-200/75", firm: "text-sky-900 dark:text-sky-200/70" };
 
 /** A card on the meeting, as its template's shape: solid once complete, faint until then. */
 export interface CardShape {
