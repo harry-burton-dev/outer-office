@@ -57,7 +57,11 @@ export function clashes(events: readonly Event[], overlays: readonly Overlay[], 
   const isTentative = (e: Event) => e.showAs === "tentative" || overlayOf.get(e.id)?.held === true;
   const eligible = inDiary(events, overlayOf).filter((e) => occupies(e) && overlayOf.get(e.id)?.quiet !== true);
   const byPrincipal = new Map<string, Timed[]>();
-  for (const e of eligible) byPrincipal.set(e.principal ?? "", [...(byPrincipal.get(e.principal ?? "") ?? []), e]);
+  for (const e of eligible) {
+    const mine = byPrincipal.get(e.principal ?? "");
+    if (mine) mine.push(e);
+    else byPrincipal.set(e.principal ?? "", [e]);
+  }
   const found: Clash[] = [];
   for (const mine of byPrincipal.values()) {
     const timed = mine.filter((e) => e.allDay !== true).sort(byStart);
@@ -87,7 +91,10 @@ export function clashesByEvent(found: readonly Clash[]): Map<string, { severity:
   const add = (id: string, other: string, severity: ClashSeverity) => {
     const seen = out.get(id);
     if (!seen) out.set(id, { severity, with: [other] });
-    else out.set(id, { severity: rank(severity) < rank(seen.severity) ? severity : seen.severity, with: [...seen.with, other] });
+    else {
+      if (rank(severity) < rank(seen.severity)) seen.severity = severity;
+      seen.with.push(other);
+    }
   };
   for (const c of found) {
     add(c.first, c.second, c.severity);
@@ -168,6 +175,17 @@ export function overviewParents(events: readonly Event[], overlays: readonly Ove
   const shown = inDiary(events, overlayOf).filter((e) => e.allDay !== true);
   const byId = new Map(shown.map((e) => [e.id, e]));
   const length = (e: Timed) => ms(e.end) - ms(e.start);
+  // Each engagement's day, worked out once, and the engagements by principal and day: a holder is only ever in the same bucket.
+  const dayOf = new Map(shown.map((e) => [e.id, dateIn(e.start, zone)]));
+  const sameDay = new Map<string | undefined, Map<string, Timed[]>>();
+  for (const p of shown) {
+    const days = sameDay.get(p.principal) ?? new Map<string, Timed[]>();
+    sameDay.set(p.principal, days);
+    const day = dayOf.get(p.id) ?? "";
+    const bucket = days.get(day);
+    if (bucket) bucket.push(p);
+    else days.set(day, [p]);
+  }
   const direct = new Map<string, string>();
   for (const e of shown) {
     const linked = byId.get(overlayOf.get(e.id)?.parent ?? "");
@@ -175,9 +193,8 @@ export function overviewParents(events: readonly Event[], overlays: readonly Ove
       direct.set(e.id, linked.id);
       continue;
     }
-    const day = dateIn(e.start, zone);
-    const holder = shown
-      .filter((p) => p.id !== e.id && p.principal === e.principal && dateIn(p.start, zone) === day && isInside(e, p) &&
+    const holder = (sameDay.get(e.principal)?.get(dayOf.get(e.id) ?? "") ?? [])
+      .filter((p) => p.id !== e.id && isInside(e, p) &&
         length(p) > length(e) && !isHold(p, overlayOf.get(p.id)?.held === true) && (isMacro(p) || (length(p) >= 2 * length(e) && belongs(e, p))))
       .sort((a, b) => length(a) - length(b) || byStart(a, b))[0];
     if (holder) direct.set(e.id, holder.id);

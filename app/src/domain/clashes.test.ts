@@ -182,6 +182,14 @@ describe("overview containers (OUT-85)", () => {
     expect(parents.has("day")).toBe(false);
   });
 
+  test("only the same principal's anchor starting the same day holds a meeting", () => {
+    const theirs = { ...visit, principal: "q" };
+    const overnight = ev("night", at("20:00", "2026-11-24"), at("12:00"), { subject: "Travel to Leeds" });
+    const tea = ev("tea", at("15:00"), at("15:30"));
+    expect(overviewParents([theirs, overnight, call, tea], [], ZONE).size).toBe(0);
+    expect(overviewParents([theirs, { ...tea, principal: "q" }], [], ZONE).get("tea")).toBe("visit");
+  });
+
   test("an overlap that is not wholly inside stays its own block", () => {
     expect(overviewParents([visit, ev("late", at("17:30"), at("18:30"))], [], ZONE).size).toBe(0);
   });
