@@ -21,7 +21,7 @@ import { lensById } from "@/domain/lenses";
 import { TagMenu } from "@/tags/tag-menu";
 import { useRun } from "../tasks/use-run";
 import { DEFAULT_DAY_END, DEFAULT_DAY_START, diaryData, eventIdOf, newId, proposalIdOf, titleOf, type EventFace, type Layer, type Proposal } from "./calendar-data";
-import { CLASH_EDGE, CLASH_LABELS, EventFaceView, TONE_FILL, toneOf, type CardShape, type TitleLines } from "./event-face";
+import { CLASH_LABELS, EventFaceView, TONE_FILL, toneOf, type CardShape, type TitleLines } from "./event-face";
 import { cardFieldsOf, cardsOn, isComplete, progressOf, valuesOf } from "@/domain/cards";
 import { LayerSwitch } from "./layer-switch";
 import { LensMenu } from "./lens-menu";
@@ -49,9 +49,6 @@ function Entry({ face, shapes, time, timeZone, lines, more }: { face: EventFace;
       <span aria-hidden {...cover} />
       {/* Rack focus: no colour stripe; the tone carries the weight, and tags show as dots. Ghosts, veils and lenses keep it. */}
       {(face.ghost || face.veil || face.lensFill) && <span aria-hidden className="absolute inset-y-1 left-1 w-[3px] rounded-full bg-(--fc-event-color)" />}
-      {face.clash && (
-        <span aria-hidden data-clash={face.clash.severity} title={`${CLASH_LABELS[face.clash.severity]} with ${face.clash.with.join(", ")}`} className={`absolute inset-y-0 right-0 w-1 rounded-r-[inherit] ${CLASH_EDGE[face.clash.severity]}`} />
-      )}
       <div className={face.ghost ? "relative min-w-0 text-muted-foreground" : "relative min-w-0"} style={face.veil ? { opacity: 1 - face.veil * 0.8 } : undefined}>
         <EventFaceView face={face} shapes={shapes} time={time} timeZone={timeZone} lines={lines} />
         {more}
@@ -237,8 +234,10 @@ export function Diary({ principalId, overview = false }: { principalId: string; 
     // Only a meeting tall enough for a second line shows its times.
     const minutes = (Date.parse(event.end) - Date.parse(event.start)) / 60_000;
     const time = !event.allDay && minutes >= 60 ? timeText : undefined;
-    // A title wraps onto as many lines as the meeting's height has room for (an hour is at least 80px).
-    const lines: TitleLines = event.allDay || minutes < 30 ? 1 : minutes < 90 ? 2 : 3;
+    // A title wraps onto as many lines as the meeting's height has room for (an hour is at least 80px);
+    // a side-lane tile is too narrow to wrap whole words, so it keeps to one line and an ellipsis.
+    const side = typeof event.lane === "object";
+    const lines: TitleLines = event.allDay || side || minutes < 30 ? 1 : minutes < 90 ? 2 : 3;
     const pid = proposalIdOf(event.id);
     if (pid !== undefined) {
       // A proposed new meeting: no tags or panel until it is in Outlook.

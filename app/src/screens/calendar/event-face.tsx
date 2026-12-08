@@ -8,7 +8,6 @@ import { MASKED_TITLE, type EventFace } from "./calendar-data";
 /** How each clash severity reads, for the edge's label and the hover text. */
 export const CLASH_LABELS: Record<ClashSeverity, string> = { hard: "Clash", soft: "Soft clash", away: "Clashes with time away" };
 /** The clash edge's colour by severity: hard is the strongest. */
-export const CLASH_EDGE: Record<ClashSeverity, string> = { hard: "bg-destructive", soft: "bg-amber-500", away: "bg-sky-500" };
 
 /**
  * "Rack focus" (OUT-85): routine blocks recede and what matters comes forward.
@@ -49,7 +48,7 @@ export interface EventFaceViewProps {
 }
 
 export type TitleLines = 1 | 2 | 3;
-const CLAMP: Record<TitleLines, string> = { 1: "truncate", 2: "line-clamp-2 break-words", 3: "line-clamp-3 break-words" };
+const CLAMP: Record<TitleLines, string> = { 1: "truncate", 2: "line-clamp-2 hyphens-auto", 3: "line-clamp-3 hyphens-auto" };
 
 export function EventFaceView({ face, shapes = [], time, timeZone = "UTC", lines = 1 }: EventFaceViewProps) {
   // A lens or a ghost speaks for itself; otherwise the title and time take the meeting's tone.
@@ -66,7 +65,7 @@ export function EventFaceView({ face, shapes = [], time, timeZone = "UTC", lines
           </span>
         )}
         {face.tags.map((tag) => <TagDot key={tag.id} colour={tag.colour} />)}
-        <span className={`min-w-0 font-medium leading-tight ${CLAMP[lines]} ${tone ? TONE_TITLE[tone] : ""}`}>{face.lensText ?? face.title}</span>
+        <span lang="en" className={`min-w-0 font-medium leading-tight ${CLAMP[lines]} ${tone ? TONE_TITLE[tone] : ""}`}>{face.lensText ?? face.title}</span>
         {shapes.length > 0 && (
           <span className="ml-auto flex shrink-0 gap-0.5" data-card-shapes="">
             {shapes.map((s) => <ShapeIcon key={s.id} shape={s.shape} className={s.complete ? "size-3.5" : "size-3.5 opacity-35"} />)}
