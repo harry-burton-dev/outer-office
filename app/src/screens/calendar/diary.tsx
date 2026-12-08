@@ -32,7 +32,7 @@ import { FilterMenu } from "./filter-menu";
 import { filterOptions, matches, placeOf, type FilterFacts } from "./filter-model";
 import { HoverCard, hoverLines } from "./hover-card";
 import { DaySummaryView } from "./day-summary-view";
-import { clashes, clashesByEvent } from "@/domain/clashes";
+import { clashes, clashesByEvent, overlaysByEvent } from "@/domain/clashes";
 import { daySummary } from "@/domain/day-summary";
 
 /** What fills a meeting: the right-click target over all of it, a lens's fill, a ghost's dashes or the slider's veil. */
@@ -219,11 +219,26 @@ export function Diary({ principalId, overview = false }: { principalId: string; 
     })} onClashes={() => go("triage")} />
   );
 
-  const overlayOf = (id: string) => overlays.find((o) => !o._deleted && o.event === id);
+  // Lookups by id, built once per data change rather than scanned for each entry.
+  const lookup = useMemo(() => {
+    const proposalById = new Map<string, Proposal>();
+    const moveOf = new Map<string, Proposal>();
+    for (const p of proposals) {
+      if (p._deleted) continue;
+      if (!proposalById.has(p.id)) proposalById.set(p.id, p);
+      if (p.kind !== "new" && !moveOf.has(p.event ?? "")) moveOf.set(p.event ?? "", p);
+    }
+    const suggestionsOf = new Map<string, (typeof suggestions)[number][]>();
+    for (const s of suggestions) if (!s._deleted && s.state === "open") suggestionsOf.set(s.event ?? "", [...(suggestionsOf.get(s.event ?? "") ?? []), s]);
+    return { overlayOf: overlaysByEvent(overlays), proposalById, moveOf, suggestionsOf };
+  }, [overlays, proposals, suggestions]);
+  const overlayOf = (id: string) => lookup.overlayOf.get(id);
   const quietOf = (id: string) => overlayOf(id)?.quiet === true;
   const priorityOf = (id: string) => overlayOf(id)?.priority ?? 4;
 
-  const proposalById = (id: string) => proposals.find((p) => p.id === id && !p._deleted);
+  const proposalById = (id: string) => lookup.proposalById.get(id);
+  /** The live proposal to move an engagement, if any. */
+  const moveOf = (id: string) => lookup.moveOf.get(id);
   const editNew = (pid: string) => {
     const editing = proposalById(pid);
     if (editing) setDialog({ kind: "propose", day: date, editing });
@@ -257,9 +272,10 @@ export function Diary({ principalId, overview = false }: { principalId: string; 
     const id = eventIdOf(event.id);
     const open = () => openPanel({ kind: "engagement", id });
     // A ghost moves the real entry; on the live layer the real entry is the ghost, so it moves from the proposed time.
-    const proposal = proposals.find((p) => !p._deleted && p.kind !== "new" && p.event === id);
+    const proposal = moveOf(id);
     const from = proposal?.start && proposal.end ? { start: proposal.start, end: proposal.end } : { start: event.start, end: event.end };
-    const openSuggestions = suggestions.filter((s) => !s._deleted && s.state === "open" && s.event === id);
+    const openSuggestions = lookup.suggestionsOf.get(id) ?? [];
+    const shapes = shapesOf(id);
     const actions = isViewer ? (
       layer !== "graveyard" && canMove(event.id) && <ContextMenuItem onClick={() => setDialog({ kind: "move", target: { id, title: face.title, ...from }, suggest: true })}>Suggest a move…</ContextMenuItem>
     ) : layer === "graveyard" ? (
@@ -292,8 +308,8 @@ export function Diary({ principalId, overview = false }: { principalId: string; 
     return (
       <TagMenu target="event" id={id} own={face.ownTags} onOpen={open} actions={actions}>
         <div className="min-w-0">
-          <HoverCard lines={() => hoverLines(face, drawnAt(id, event), events, shapesOf(id), timezone)} focused={cardFor === event.id}>
-            <div className="min-w-0"><Entry face={face} shapes={shapesOf(id)} time={time} timeZone={timezone} lines={lines} scheme={scheme} more={overview ? <ClashDrawer more={clashesUnder(event.id)} onOpen={onEventClick} /> : <MoreMenu more={moreOf(event.id)} onOpen={onEventClick} />} /></div>
+          <HoverCard lines={() => hoverLines(face, drawnAt(id, event), events, shapes, timezone)} focused={cardFor === event.id}>
+            <div className="min-w-0"><Entry face={face} shapes={shapes} time={time} timeZone={timezone} lines={lines} scheme={scheme} more={overview ? <ClashDrawer more={clashesUnder(event.id)} onOpen={onEventClick} /> : <MoreMenu more={moreOf(event.id)} onOpen={onEventClick} />} /></div>
           </HoverCard>
         </div>
       </TagMenu>
@@ -322,11 +338,11 @@ export function Diary({ principalId, overview = false }: { principalId: string; 
     const face = data.faces.get(entryId);
     if (!face || face.archived) return false;
     const pid = proposalIdOf(entryId);
-    if (pid !== undefined) return !isViewer && proposals.some((p) => p.id === pid && !p._deleted && !p.allDay);
+    if (pid !== undefined) return !isViewer && lookup.proposalById.has(pid) && !lookup.proposalById.get(pid)?.allDay;
     if (layer === "proposed" && face.ghost) return false;
     const event = eventById.get(eventIdOf(entryId));
     return event !== undefined && event.masked !== true && event.gone !== true && event.allDay !== true;
-  }, [layer, data, proposals, eventById, isViewer]);
+  }, [layer, data, lookup, eventById, isViewer]);
 
   /** Moves a proposed new meeting, or proposes (or re-proposes) a move; back to where Outlook has it withdraws the proposal. */
   const moveTo = (entryId: string, start: string, end: string): boolean => {
@@ -343,7 +359,7 @@ export function Diary({ principalId, overview = false }: { principalId: string; 
     }
     const id = eventIdOf(entryId);
     const event = eventById.get(id);
-    const proposed = proposals.some((p) => !p._deleted && p.kind !== "new" && p.event === id);
+    const proposed = moveOf(id) !== undefined;
     const children = childrenOf(id);
     if (event && sameInstant(event.start, start) && sameInstant(event.end, end)) {
       // Back where Outlook has it: the proposal goes, and so do those its group move made.
@@ -358,13 +374,13 @@ export function Diary({ principalId, overview = false }: { principalId: string; 
   const childrenOf = (id: string): string[] =>
     overlays.filter((o) => !o._deleted && o.parent === id && eventById.get(o.event ?? "")?.gone !== true && eventById.has(o.event ?? "")).map((o) => o.event ?? "");
   const proposedAt = (event: string) => {
-    const p = proposals.find((q) => !q._deleted && q.kind !== "new" && q.event === event);
+    const p = moveOf(event);
     return p?.start && p.end ? { start: p.start, end: p.end } : undefined;
   };
 
   const onMove = (entryId: string, start: string, end: string) => {
     const pid = proposalIdOf(entryId);
-    const earlier = pid !== undefined ? proposalById(pid) : proposals.find((p) => !p._deleted && p.kind !== "new" && p.event === eventIdOf(entryId));
+    const earlier = pid !== undefined ? proposalById(pid) : moveOf(eventIdOf(entryId));
     const before = earlier?.start && earlier.end ? { start: earlier.start, end: earlier.end } : undefined;
     const title = data.faces.get(entryId)?.title ?? "The meeting";
     const children = pid === undefined ? childrenOf(eventIdOf(entryId)).map((event) => ({ event, before: proposedAt(event) })) : [];
@@ -378,21 +394,28 @@ export function Diary({ principalId, overview = false }: { principalId: string; 
   };
 
   /** What a move of an entry to these instants would clash with, read against the diary as proposed (8.1). */
-  const clashAt = useCallback((entryId: string, start: string, end: string): string | undefined => {
-    const pid = proposalIdOf(entryId);
-    const id = pid !== undefined ? newId(pid) : eventIdOf(entryId);
+  // The diary as proposed, built once per data change: FullCalendar asks clashAt on every drag step.
+  const proposedDiary = useMemo(() => {
     const live = events.filter((e) => !e._deleted && e.principal === principalId);
     const proposed = proposedRows(proposals.filter((p) => p.principal === principalId), live);
     const at = new Map(proposed.map((p) => [p.id, p]));
     const diary = [...live.map((e) => at.get(e.id) ?? e), ...proposed.filter((p) => !eventById.has(p.id))];
-    const self = diary.find((e) => e.id === id);
+    const byId = new Map<string, (typeof diary)[number]>();
+    for (const e of diary) if (!byId.has(e.id)) byId.set(e.id, e);
+    return { diary, byId };
+  }, [events, proposals, principalId, eventById]);
+  const clashAt = useCallback((entryId: string, start: string, end: string): string | undefined => {
+    const pid = proposalIdOf(entryId);
+    const id = pid !== undefined ? newId(pid) : eventIdOf(entryId);
+    const { diary, byId } = proposedDiary;
+    const self = byId.get(id);
     if (!self) return undefined;
     const others = diary.filter((e) => e.id !== id);
     const found = clashesByEvent(clashes([{ ...self, start, end }, ...others], overlays, timezone)).get(id);
     if (!found) return undefined;
-    const names = found.with.map((w) => { const e = others.find((o) => o.id === w); return e ? titleOf(e) : "another engagement"; });
+    const names = found.with.map((w) => { const e = byId.get(w); return e ? titleOf(e) : "another engagement"; });
     return `${CLASH_LABELS[found.severity]} with ${names.join(", ")}`;
-  }, [events, proposals, overlays, timezone, principalId, eventById]);
+  }, [proposedDiary, overlays, timezone]);
 
   /** A viewer's drag suggests the move (D15); nothing else changes. */
   const onSuggestMove = (entryId: string, start: string, end: string) => {
@@ -432,7 +455,7 @@ export function Diary({ principalId, overview = false }: { principalId: string; 
   const factsOf = (shownId: string): FilterFacts => {
     const face = data.faces.get(shownId);
     const id = eventIdOf(shownId);
-    const event = events.find((e) => e.id === id);
+    const event = eventById.get(id);
     const overlay = overlayOf(id);
     return {
       clash: face?.clash?.severity,
