@@ -62,8 +62,16 @@ export function icsFiles() {
 
 // ---- getting about ----
 
-/** Clicks a sidebar item by its name. */
-export const go = (u, name) => u.page.getByRole("navigation", { name: "Main" }).getByRole("button", { name, exact: true }).click();
+/** The principal's screens, which are tabs inside Calendar rather than sidebar items. */
+const CALENDAR_TABS = new Set(["Schedule Update", "Series", "Import", "Log", "Print"]);
+
+/** Clicks a sidebar item by its name, or opens Calendar and then its tab. */
+export const go = async (u, name) => {
+  const sidebar = (item) => u.page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: item, exact: true }).click();
+  if (!CALENDAR_TABS.has(name)) return sidebar(name);
+  await sidebar("Calendar");
+  await u.page.getByRole("tablist", { name: "Calendar" }).getByRole("tab", { name, exact: true }).click();
+};
 
 /** The principal switch's choices, in order, and which is pressed. */
 export const principalChoices = (u) =>
