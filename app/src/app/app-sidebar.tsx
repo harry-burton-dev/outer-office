@@ -1,7 +1,7 @@
 // The left navigation: the app name, the principal switch, the principal's
 // screens (labelled with its code), then the task lists.
 import type { LucideIcon } from "lucide-react";
-import { ChartColumn, CalendarDays, CalendarCheck, FolderOpen, History, House, Inbox, ScrollText, LayoutTemplate, Printer, Repeat, Tags, Trash2, Upload, Workflow } from "lucide-react";
+import { ChartColumn, CalendarDays, CalendarCheck, FolderOpen, House, Inbox, LayoutTemplate, Tags, Trash2, Workflow } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -18,6 +18,7 @@ import { useApp, type Screen } from "./app-state";
 import { APP_NAME, useOffice, useSharedProject } from "./frame-data";
 import { useActivePrincipals } from "./principals";
 import { PrincipalSwitch } from "./principal-switch";
+import { isPrincipalScreen } from "./screen-content";
 
 interface NavItem {
   screen: Screen;
@@ -25,14 +26,8 @@ interface NavItem {
   icon: LucideIcon;
 }
 
-const PRINCIPAL_ITEMS: readonly NavItem[] = [
-  { screen: "calendar", label: "Calendar", icon: CalendarDays },
-  { screen: "schedule", label: "Schedule Update", icon: History },
-  { screen: "series", label: "Series", icon: Repeat },
-  { screen: "import", label: "Import", icon: Upload },
-  { screen: "log", label: "Log", icon: ScrollText },
-  { screen: "print", label: "Print", icon: Printer },
-];
+/** One entry: Schedule Update, Series, Import, Log and Print are the Calendar's sub-tabs. */
+const PRINCIPAL_ITEMS: readonly NavItem[] = [{ screen: "calendar", label: "Calendar", icon: CalendarDays }];
 
 const HOME_ITEMS: readonly NavItem[] = [{ screen: "home", label: "Home", icon: House }];
 
@@ -51,7 +46,7 @@ function NavGroup({ label, items }: NavGroupProps) {
       <SidebarGroupContent>
         <SidebarMenu>
           {items.map((item) => {
-            const active = item.screen === screen;
+            const active = item.screen === screen || (item.screen === "calendar" && isPrincipalScreen(screen));
             return (
               <SidebarMenuItem key={item.screen}>
                 <SidebarMenuButton isActive={active} aria-current={active ? "page" : undefined} tooltip={item.label} onClick={() => go(item.screen)}>

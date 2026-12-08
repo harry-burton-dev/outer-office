@@ -1,14 +1,20 @@
-// The diary for the chosen principal: day and week, read-only. Clicking an
-// event opens the engagement panel. The header names the principal and the
-// latest import; with no events at all it points to the Import screen.
+// The diary for the chosen principal: day and week, read-only, or the same
+// meetings as a list to search, filter and sort. Clicking an event opens the
+// engagement panel. The header names the principal and the latest import; with
+// no events at all it points to the Import screen.
+import { useState } from "react";
 import { useRecord, useRecords } from "@trellis/framework";
 import { Button } from "@/components/ui/button";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useApp } from "@/app/app-state";
 import { usePeople } from "@/app/people";
 import { EmptyState, PageHeader } from "@/app/ui";
 import { formatDay, formatTime } from "@/domain/dates";
 import { hasAnyEvent, latestImport } from "./calendar/calendar-data";
 import { Diary } from "./calendar/diary";
+import { EventList } from "./calendar/event-list";
+
+type View = "diary" | "list";
 
 const TITLE = "Calendar";
 
@@ -32,11 +38,19 @@ export function CalendarScreen() {
   const { principalId, timezone } = useApp();
   const events = useRecords("events");
   const line = useHeaderLine(principalId ?? "", timezone);
+  const [view, setView] = useState<View>("diary");
   if (principalId === null) return <PageHeader title={TITLE} />;
+  const any = hasAnyEvent(events, principalId);
+  const switcher = any ? (
+    <ToggleGroup aria-label="View" variant="outline" size="sm" spacing={0} value={[view]} onValueChange={(next: unknown[]) => (next[0] === "diary" || next[0] === "list") && setView(next[0])}>
+      <ToggleGroupItem value="diary">Diary</ToggleGroupItem>
+      <ToggleGroupItem value="list">List</ToggleGroupItem>
+    </ToggleGroup>
+  ) : undefined;
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <PageHeader title={TITLE} description={line || undefined} />
-      {hasAnyEvent(events, principalId) ? <Diary principalId={principalId} /> : <NoCalendar />}
+      <PageHeader title={TITLE} description={line || undefined} actions={switcher} />
+      {!any ? <NoCalendar /> : view === "list" ? <EventList key={principalId} principalId={principalId} /> : <Diary principalId={principalId} />}
     </div>
   );
 }
