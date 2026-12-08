@@ -22,12 +22,12 @@ const ROUTINE_TITLE = /^\s*(reading|prep|admin|focus|personal|travel time)\b/i;
 /** A hold, a private block, or reading, prep or admin time. */
 export const isRoutine = (face: EventFace): boolean => face.hold === true || face.title === MASKED_TITLE || ROUTINE_TITLE.test(face.title);
 export const toneOf = (face: EventFace): Tone => face.clash?.severity === "hard" ? "clash" : isRoutine(face) ? "routine" : "firm";
-const HATCH = "[background-image:repeating-linear-gradient(135deg,transparent_0_5px,rgba(248,81,73,0.22)_5px_7px)]";
-/** The surface drawn over the meeting's block. Dark values are the brief's; light ones keep the same order of emphasis. */
+const HATCH = "[background-image:repeating-linear-gradient(135deg,transparent_0_5px,var(--event-clash-hatch)_5px_7px)]";
+/** The surface drawn over the meeting's block, from the event tokens in index.css. */
 export const TONE_FILL: Record<Tone, string> = {
-  clash: `border border-[#CF222E] dark:border-[rgba(248,81,73,0.8)] bg-[rgba(207,34,46,0.08)] dark:bg-[#2A1A1D] ${HATCH}`,
-  routine: "border border-black/[0.06] dark:border-white/[0.06] bg-[#F1F3F5] dark:bg-[#1C1F24]",
-  firm: "border border-[#2563EB]/30 dark:border-[rgba(56,189,248,0.35)] border-t-2 border-t-[#2563EB] dark:border-t-[#38BDF8] bg-white dark:bg-[#2B3544]",
+  clash: `border border-event-clash-edge bg-event-clash ${HATCH}`,
+  routine: "border border-black/[0.06] dark:border-white/[0.06] bg-event-routine",
+  firm: "border border-event-firm-border border-t-2 border-t-event-firm-edge bg-event-firm",
 };
 /** The surface drawn over a meeting's block in a colour scheme: Rack Focus by tone, Default by its first tag's colour. */
 export function fillOf(face: EventFace, scheme: SchemeId): { className: string; style?: CSSProperties; tone?: Tone } {
@@ -41,8 +41,8 @@ export function fillOf(face: EventFace, scheme: SchemeId): { className: string; 
     style: { backgroundColor: `color-mix(in srgb, ${colour} 16%, var(--background))`, borderColor: `color-mix(in srgb, ${colour} 40%, transparent)`, borderLeft: `3px solid ${colour}` },
   };
 }
-const TONE_TITLE: Record<Tone, string> = { clash: "text-red-800 dark:text-[#F8FAFC]", routine: "text-[#57606A] dark:text-[#7D8590]", firm: "text-slate-900 dark:text-[#F8FAFC]" };
-const TONE_TIME: Record<Tone, string> = { clash: "text-red-800 dark:text-[#FF7B72]", routine: "text-[#57606A] dark:text-[#7D8590]", firm: "text-slate-600 dark:text-[#7DD3FC]" };
+const TONE_TITLE: Record<Tone, string> = { clash: "text-event-clash-title", routine: "text-event-routine-text", firm: "text-event-firm-title" };
+const TONE_TIME: Record<Tone, string> = { clash: "text-event-clash-time", routine: "text-event-routine-text", firm: "text-event-firm-time" };
 
 /** A card on the meeting, as its template's shape: solid once complete, faint until then. */
 export interface CardShape {
@@ -93,7 +93,7 @@ export function EventFaceView({ face, shapes = [], time, timeZone = "UTC", lines
       {face.children && face.children.length > 0 && (
         <ol className={face.macro ? "flex flex-col gap-0.5 pl-2" : "flex flex-col gap-px border-l border-foreground/30 pl-1"} aria-label="Linked engagements" data-linked-children="">
           {face.children.map((child) => (
-            <li key={child.id} className={face.macro ? "w-fit max-w-full truncate border border-[rgba(56,139,253,0.45)] bg-background px-1.5 text-[0.6875rem]" : "truncate text-[0.6875rem]"}>
+            <li key={child.id} className={face.macro ? "w-fit max-w-full truncate border border-event-linked-edge bg-background px-1.5 text-[0.6875rem]" : "truncate text-[0.6875rem]"}>
               <span className="tabular-nums text-foreground/75">{formatTime(child.start, timeZone)}</span> {child.title}
             </li>
           ))}

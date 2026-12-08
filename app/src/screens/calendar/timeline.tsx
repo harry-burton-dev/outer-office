@@ -63,7 +63,7 @@ export function Timeline({ principalId, overview = false }: { principalId: strin
         return (
           <button key={c.id} type="button" title={`${c.title}, ${formatTime(c.start, timezone)} to ${formatTime(c.end, timezone)}`}
             onClick={() => openPanel({ kind: "engagement", id: c.id })}
-            className="absolute z-10 flex items-center whitespace-nowrap border border-[rgba(56,139,253,0.45)] bg-background px-1.5 text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="absolute z-10 flex items-center whitespace-nowrap border border-event-linked-edge bg-background px-1.5 text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
             style={{ left: `${from}%`, top: ROW_PX - 2, height: ROW_PX - 6 }}>
             {c.title}
           </button>

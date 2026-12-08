@@ -35,7 +35,7 @@ describe("lenses", () => {
   });
 
   test("the fill runs from clear to nearly solid", () => {
-    expect(lensFill(0)).toBe("rgba(129, 140, 248, 0.00)");
-    expect(lensFill(1)).toBe("rgba(129, 140, 248, 0.90)");
+    expect(lensFill(0)).toBe("color-mix(in srgb, var(--lens) 0%, transparent)");
+    expect(lensFill(1)).toBe("color-mix(in srgb, var(--lens) 90%, transparent)");
   });
 });

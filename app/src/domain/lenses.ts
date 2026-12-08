@@ -82,8 +82,8 @@ export const LENSES: readonly Lens[] = [completeness, priority, freshness, locat
 export const lensById = (id: string | null): Lens | undefined => LENSES.find((lens) => lens.id === id);
 
 /** The lens hue: an event's edge, and its fill at full strength. */
-export const LENS_COLOUR = "#818cf8";
-const FULLEST = 0.9;
+export const LENS_COLOUR = "var(--lens)";
+const FULLEST = 90;
 /** The fill over an event at `strength`: the lens hue, from clear to nearly solid. */
 export const lensFill = (strength: number): string =>
-  `rgba(129, 140, 248, ${(FULLEST * Math.min(Math.max(strength, 0), 1)).toFixed(2)})`;
+  `color-mix(in srgb, ${LENS_COLOUR} ${Math.round(FULLEST * Math.min(Math.max(strength, 0), 1))}%, transparent)`;

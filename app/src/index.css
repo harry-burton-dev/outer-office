@@ -49,6 +49,20 @@
     --color-card: var(--card);
     --color-foreground: var(--foreground);
     --color-background: var(--background);
+    --color-event-firm: var(--event-firm);
+    --color-event-firm-border: var(--event-firm-border);
+    --color-event-firm-edge: var(--event-firm-edge);
+    --color-event-firm-title: var(--event-firm-title);
+    --color-event-firm-time: var(--event-firm-time);
+    --color-event-routine: var(--event-routine);
+    --color-event-routine-text: var(--event-routine-text);
+    --color-event-clash: var(--event-clash);
+    --color-event-clash-edge: var(--event-clash-edge);
+    --color-event-clash-title: var(--event-clash-title);
+    --color-event-clash-time: var(--event-clash-time);
+    --color-event-linked-edge: var(--event-linked-edge);
+    --color-warning: var(--warning);
+    --color-info: var(--info);
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
@@ -93,6 +107,46 @@
     --sidebar-accent-foreground: var(--cg-tx);
     --sidebar-border: var(--cg-ui);
     --sidebar-ring: var(--cg-tx);
+}
+
+/* The office's own colours. Rack Focus (OUT-85): a firm commitment is a bright card
+   with a blue top edge, routine recedes, a hard clash glows coral. */
+:root {
+    --event-firm: #fff;
+    --event-firm-border: color-mix(in oklab, #2563EB 30%, transparent);
+    --event-firm-edge: #2563EB;
+    --event-firm-title: oklch(20.8% 0.042 265.755); /* slate-900 */
+    --event-firm-time: oklch(44.6% 0.043 257.281); /* slate-600 */
+    --event-routine: #F1F3F5;
+    --event-routine-text: #57606A;
+    --event-clash: rgba(207, 34, 46, 0.08);
+    --event-clash-edge: #CF222E;
+    --event-clash-hatch: rgba(248, 81, 73, 0.22);
+    --event-clash-title: oklch(44.4% 0.177 26.899); /* red-800 */
+    --event-clash-time: oklch(44.4% 0.177 26.899); /* red-800 */
+    --event-linked-edge: rgba(56, 139, 253, 0.45);
+    /* The lens hue: an event's edge, and its fill by strength. */
+    --lens: #818cf8;
+    --warning: oklch(55.5% 0.163 48.998); /* amber-700 */
+    --info: oklch(58.8% 0.158 241.966); /* sky-600 */
+    /* Sub-hour slot lines, faded to near-invisible. */
+    --grid-fade: rgba(0, 0, 0, 0.04);
+}
+.dark {
+    --event-firm: #2B3544;
+    --event-firm-border: rgba(56, 189, 248, 0.35);
+    --event-firm-edge: #38BDF8;
+    --event-firm-title: #F8FAFC;
+    --event-firm-time: #7DD3FC;
+    --event-routine: #1C1F24;
+    --event-routine-text: #7D8590;
+    --event-clash: #2A1A1D;
+    --event-clash-edge: rgba(248, 81, 73, 0.8);
+    --event-clash-title: #F8FAFC;
+    --event-clash-time: #FF7B72;
+    --warning: oklch(82.8% 0.189 84.429); /* amber-400 */
+    --info: oklch(74.6% 0.16 232.661); /* sky-400 */
+    --grid-fade: rgba(255, 255, 255, 0.03);
 }
 
 @layer base {
@@ -159,6 +213,5 @@
 :has(> .group.overflow-hidden [data-drawer-open]) { z-index: 40 !important; }
 
 /* Rack focus grid (OUT-85): sub-hour slot lines fade to near-invisible. */
-[data-diary-calendar] .border-dotted { border-color: rgba(0, 0, 0, 0.04) !important; }
-.dark [data-diary-calendar] .border-dotted { border-color: rgba(255, 255, 255, 0.03) !important; }
+[data-diary-calendar] .border-dotted { border-color: var(--grid-fade) !important; }
 

@@ -22,7 +22,7 @@ function NeedsActionButton() {
   return (
     <Button variant="outline" size="sm" onClick={() => openPanel({ kind: "needs-action" })}>
       Needs action{" "}
-      <Badge variant="outline" className="border-amber-500/60 font-mono text-amber-700 dark:text-amber-400">{count}</Badge>
+      <Badge variant="outline" className="border-warning/60 font-mono text-warning">{count}</Badge>
     </Button>
   );
 }
