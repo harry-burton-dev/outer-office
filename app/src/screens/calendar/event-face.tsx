@@ -21,14 +21,14 @@ const ROUTINE_TITLE = /^\s*(reading|prep|admin|focus|personal|travel time)\b/i;
 export const toneOf = (face: EventFace): Tone =>
   face.clash?.severity === "hard" ? "clash" : face.hold || face.title === MASKED_TITLE || ROUTINE_TITLE.test(face.title) ? "routine" : "firm";
 const HATCH = "[background-image:repeating-linear-gradient(135deg,transparent_0_5px,rgba(248,81,73,0.22)_5px_7px)]";
-/** The surface drawn over the meeting's block (a clash's glow is on the block itself, in index.css). Dark values are the brief's; light ones keep the same order of emphasis. */
+/** The surface drawn over the meeting's block. Dark values are the brief's; light ones keep the same order of emphasis. */
 export const TONE_FILL: Record<Tone, string> = {
-  clash: `border border-[#CF222E] dark:border-[#F85149] bg-[rgba(207,34,46,0.08)] dark:bg-[rgba(248,81,73,0.16)] ${HATCH}`,
-  routine: "bg-[#F1F3F5] dark:bg-[#1C1E22]",
-  firm: "bg-white dark:bg-[#2B323B] border-t-2 border-t-[#2563EB] dark:border-t-[#60A5FA] shadow-sm",
+  clash: `border border-[#CF222E] dark:border-[rgba(248,81,73,0.8)] bg-[rgba(207,34,46,0.08)] dark:bg-[#2A1A1D] ${HATCH}`,
+  routine: "border border-black/[0.06] dark:border-white/[0.06] bg-[#F1F3F5] dark:bg-[#1C1F24]",
+  firm: "border border-[#2563EB]/30 dark:border-[rgba(56,189,248,0.35)] border-t-2 border-t-[#2563EB] dark:border-t-[#38BDF8] bg-white dark:bg-[#2B3544]",
 };
-const TONE_TITLE: Record<Tone, string> = { clash: "text-red-800 dark:text-red-100", routine: "text-[#57606A] dark:text-[#7D8590]", firm: "text-slate-900 dark:text-[#F8FAFC]" };
-const TONE_TIME: Record<Tone, string> = { clash: "text-red-800 dark:text-red-200", routine: "text-[#57606A] dark:text-[#7D8590]", firm: "text-slate-600 dark:text-slate-300" };
+const TONE_TITLE: Record<Tone, string> = { clash: "text-red-800 dark:text-[#F8FAFC]", routine: "text-[#57606A] dark:text-[#7D8590]", firm: "text-slate-900 dark:text-[#F8FAFC]" };
+const TONE_TIME: Record<Tone, string> = { clash: "text-red-800 dark:text-[#FF7B72]", routine: "text-[#57606A] dark:text-[#7D8590]", firm: "text-slate-600 dark:text-[#7DD3FC]" };
 
 /** A card on the meeting, as its template's shape: solid once complete, faint until then. */
 export interface CardShape {
@@ -55,7 +55,7 @@ export function EventFaceView({ face, shapes = [], time, timeZone = "UTC", lines
   // A lens or a ghost speaks for itself; otherwise the title and time take the meeting's tone.
   const tone = face.lensFill || face.ghost ? undefined : toneOf(face);
   return (
-    <div className="flex min-w-0 flex-col gap-0.5 overflow-hidden" data-event-face="">
+    <div className="flex min-w-0 flex-col gap-0.5 overflow-hidden text-xs" data-event-face="">
       {face.clash && (
         <span className="sr-only">{`${CLASH_LABELS[face.clash.severity]} with ${face.clash.with.join(", ")}`}</span>
       )}
