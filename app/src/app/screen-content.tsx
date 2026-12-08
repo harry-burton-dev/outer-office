@@ -36,10 +36,11 @@ export const PRINCIPAL_TABS: readonly { screen: PrincipalTab; label: string }[] 
 
 export const isPrincipalScreen = (screen: Screen): screen is PrincipalTab => PRINCIPAL_TABS.some((t) => t.screen === screen);
 
-function PrincipalTabs({ screen }: { screen: PrincipalTab }) {
-  const { go } = useApp();
+/** The Calendar's sub-tabs, in the top bar; none is chosen on the other screens. */
+export function PrincipalTabs() {
+  const { screen, go } = useApp();
   return (
-    <Tabs value={screen} onValueChange={(next: unknown) => typeof next === "string" && isPrincipalScreen(next as Screen) && go(next as Screen)} className="pb-4">
+    <Tabs value={isPrincipalScreen(screen) ? screen : null} onValueChange={(next: unknown) => typeof next === "string" && isPrincipalScreen(next as Screen) && go(next as Screen)}>
       <TabsList variant="line" aria-label="Calendar">
         {PRINCIPAL_TABS.map((t) => <TabsTrigger key={t.screen} value={t.screen}>{t.label}</TabsTrigger>)}
       </TabsList>
@@ -49,10 +50,7 @@ function PrincipalTabs({ screen }: { screen: PrincipalTab }) {
 
 function PrincipalScreen({ screen, principalId }: { screen: PrincipalTab; principalId: string }) {
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <PrincipalTabs screen={screen} />
-      <div className="min-h-0 flex-1"><PrincipalTabContent screen={screen} principalId={principalId} /></div>
-    </div>
+    <div className="h-full min-h-0"><PrincipalTabContent screen={screen} principalId={principalId} /></div>
   );
 }
 

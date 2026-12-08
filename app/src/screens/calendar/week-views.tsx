@@ -9,6 +9,7 @@ import { useOffice } from "@/app/frame-data";
 import { addDays, formatDay } from "@/domain/dates";
 import { lensById } from "@/domain/lenses";
 import { DEFAULT_DAY_END, DEFAULT_DAY_START, diaryData, type DiaryData } from "./calendar-data";
+import { useChrome } from "./chrome";
 import { weekDays, type WeekEntry } from "./week-model";
 import type { DiaryEvent } from "@/calendar/diary-calendar";
 
@@ -49,15 +50,21 @@ export function useWeek(principalId: string, lensId: string | null = null, overv
 /** Today, previous and next week, the week's dates, and any extra controls on the right. */
 export function WeekNav({ week, children }: { week: Week; children?: ReactNode }) {
   const { timezone, today } = useApp();
+  const { line, switcher } = useChrome();
   const [first, last] = [week.days[0] ?? week.date, week.days[6] ?? week.date];
   const label = `${formatDay(`${first}T12:00:00Z`, timezone)} to ${formatDay(`${last}T12:00:00Z`, timezone)}`;
   return (
     <div className="flex flex-wrap items-center gap-2 border-b pb-3">
-      <Button variant="outline" onClick={() => week.setDate(today)}>Today</Button>
-      <Button variant="ghost" size="icon" aria-label="Previous week" onClick={() => week.setDate(addDays(week.date, -7))}><ChevronLeftIcon /></Button>
-      <Button variant="ghost" size="icon" aria-label="Next week" onClick={() => week.setDate(addDays(week.date, 7))}><ChevronRightIcon /></Button>
-      <h2 className="text-sm font-medium" aria-live="polite">{label}</h2>
-      <div className="ml-auto flex items-center gap-2">{children}</div>
+      <Button variant="outline" size="sm" onClick={() => week.setDate(today)}>Today</Button>
+      <span className="flex">
+        <Button variant="outline" size="icon-sm" className="rounded-r-none" aria-label="Previous week" onClick={() => week.setDate(addDays(week.date, -7))}><ChevronLeftIcon /></Button>
+        <Button variant="outline" size="icon-sm" className="rounded-l-none border-l-0" aria-label="Next week" onClick={() => week.setDate(addDays(week.date, 7))}><ChevronRightIcon /></Button>
+      </span>
+      <div className="flex min-w-0 flex-col">
+        <h2 className="text-base font-semibold" aria-live="polite">{label}</h2>
+        {line && <p className="truncate font-mono text-xs text-muted-foreground">{line}</p>}
+      </div>
+      <div className="ml-auto flex items-center gap-2">{children}{switcher}</div>
     </div>
   );
 }

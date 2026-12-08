@@ -18,7 +18,7 @@ export function LensMenu({ value, onChange }: LensMenuProps) {
   const [tab, setTab] = useState<LensCategory>(on?.category ?? LENS_CATEGORIES[0] ?? "Quality");
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant={on ? "secondary" : "outline"} aria-label={on ? `Lens: ${on.name}` : "Lens"} />}>
+      <DropdownMenuTrigger render={<Button variant={on ? "secondary" : "outline"} size="sm" aria-label={on ? `Lens: ${on.name}` : "Lens"} />}>
         <EyeIcon />
         {on ? on.name : "Lens"}
       </DropdownMenuTrigger>

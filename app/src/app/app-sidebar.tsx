@@ -17,7 +17,6 @@ import {
 import { useApp, type Screen } from "./app-state";
 import { APP_NAME, useOffice, useSharedProject } from "./frame-data";
 import { useActivePrincipals } from "./principals";
-import { PrincipalSwitch } from "./principal-switch";
 import { isPrincipalScreen } from "./screen-content";
 
 interface NavItem {
@@ -79,10 +78,9 @@ export function AppSidebar() {
   const taskItems = useTaskItems();
   const chosen = principals.find((p) => p.id === principalId);
   return (
-    <Sidebar collapsible="icon">
+    <Sidebar collapsible="offcanvas">
       <SidebarHeader>
-        <p className="truncate px-2 py-1 text-base font-medium group-data-[collapsible=icon]:hidden">{office?.name || APP_NAME}</p>
-        <PrincipalSwitch />
+        <p className="truncate px-2 py-1 text-base font-medium">{office?.name || APP_NAME}</p>
       </SidebarHeader>
       <SidebarContent>
         <nav aria-label="Main">

@@ -56,6 +56,14 @@ test("with no shared project yet, Tasks still lists Project, which offers to cre
   expect(screen.getByRole("button", { name: "Create the shared project" })).toBeTruthy();
 });
 
+/** Chooses a principal in the top bar's switch. */
+async function choosePrincipal(code: string) {
+  fireEvent.click(screen.getByRole("combobox", { name: "Principal" }));
+  const option = await screen.findByRole("option", { name: code });
+  fireEvent.pointerDown(option);
+  fireEvent.click(option);
+}
+
 test("the principal switch changes the chosen principal", async () => {
   let b = "";
   await renderApp({
@@ -65,10 +73,9 @@ test("the principal switch changes the chosen principal", async () => {
     },
     children: <><AppFrame /><AppProbe /></>,
   });
-  const switcher = screen.getByRole("group", { name: "Principal" });
-  expect(within(switcher).getByRole("button", { name: "PRINCIPAL-A" }).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByRole("combobox", { name: "Principal" }).textContent).toContain("PRINCIPAL-A");
 
-  fireEvent.click(within(switcher).getByRole("button", { name: "PRINCIPAL-B" }));
+  await choosePrincipal("PRINCIPAL-B");
 
   expect(probe().principalId).toBe(b);
   expect(within(nav()).getByText("PRINCIPAL-B")).toBeTruthy();
@@ -76,7 +83,7 @@ test("the principal switch changes the chosen principal", async () => {
 
 test("with one principal there is no switch, but the group is labelled with its code", async () => {
   await renderApp({ seed: (s) => s.principal("PRINCIPAL-A") });
-  expect(screen.queryByRole("group", { name: "Principal" })).toBeNull();
+  expect(screen.queryByRole("combobox", { name: "Principal" })).toBeNull();
   expect(within(nav()).getByText("PRINCIPAL-A")).toBeTruthy();
 });
 
@@ -90,7 +97,7 @@ test("when the chosen principal is made inactive the choice falls back to the fi
     },
     children: <><AppFrame /><AppProbe /></>,
   });
-  fireEvent.click(screen.getByRole("button", { name: "PRINCIPAL-B" }));
+  await choosePrincipal("PRINCIPAL-B");
   expect(probe().principalId).toBe(b);
 
   app.seed.run(principalSave, { now: NOW, id: b, active: false });

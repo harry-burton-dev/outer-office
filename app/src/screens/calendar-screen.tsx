@@ -1,8 +1,9 @@
 // The diary for the chosen principal: day and week, read-only; the week as a
 // timeline or a triage stream for clearing clashes; or the same meetings as a list
 // to search, filter and sort. Clicking an event opens the
-// engagement panel. The header names the principal and the latest import; with
-// no events at all it points to the Import screen.
+// engagement panel. Each view's toolbar names the principal and the latest
+// import under its dates, and ends with the view switcher; with no events at all
+// the screen points to the Import screen.
 import { useState } from "react";
 import { useRecord, useRecords } from "@trellis/framework";
 import { Button } from "@/components/ui/button";
@@ -10,9 +11,10 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useApp } from "@/app/app-state";
 import { SELECTED } from "@/app/principal-switch";
 import { usePeople } from "@/app/people";
-import { EmptyState, PageHeader } from "@/app/ui";
+import { EmptyState } from "@/app/ui";
 import { formatDay, formatTime } from "@/domain/dates";
 import { hasAnyEvent, latestImport } from "./calendar/calendar-data";
+import { ChromeContext } from "./calendar/chrome";
 import { Diary } from "./calendar/diary";
 import { EventList } from "./calendar/event-list";
 import { Timeline } from "./calendar/timeline";
@@ -45,12 +47,12 @@ export function CalendarScreen() {
   const line = useHeaderLine(principalId ?? "", timezone);
   const [view, setView] = useState<View>("diary");
   const [overview, setOverview] = useState(false);
-  if (principalId === null) return <PageHeader title={TITLE} />;
+  if (principalId === null) return <h1 className="sr-only">{TITLE}</h1>;
   const any = hasAnyEvent(events, principalId);
   const switcher = any ? (
     <div className="flex items-center gap-2">
     {(view === "diary" || view === "timeline") && (
-      <Button variant={overview ? "secondary" : "outline"} size="sm" aria-pressed={overview} onClick={() => setOverview(!overview)}
+      <Button variant="outline" size="sm" aria-pressed={overview} className={SELECTED} onClick={() => setOverview(!overview)}
         title="Anchors hold the meetings inside them; three or more in a half hour collapse into +N Clashes">Overview</Button>
     )}
     <ToggleGroup aria-label="View" variant="outline" size="sm" spacing={0} value={[view]} onValueChange={(next: unknown[]) => VIEWS.includes(next[0] as View) && setView(next[0] as View)}>
@@ -63,12 +65,14 @@ export function CalendarScreen() {
   ) : undefined;
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <PageHeader title={TITLE} description={line || undefined} actions={switcher} />
-      {!any ? <NoCalendar />
+      <h1 className="sr-only">{TITLE}</h1>
+      <ChromeContext value={{ line: line || undefined, switcher }}>
+      {!any ? <>{line && <p className="pb-4 text-sm text-muted-foreground">{line}</p>}<NoCalendar /></>
         : view === "list" ? <EventList key={principalId} principalId={principalId} />
         : view === "timeline" ? <Timeline key={principalId} principalId={principalId} overview={overview} />
         : view === "triage" ? <Triage key={principalId} principalId={principalId} />
         : <Diary principalId={principalId} overview={overview} />}
+      </ChromeContext>
     </div>
   );
 }

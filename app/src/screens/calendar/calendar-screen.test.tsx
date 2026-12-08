@@ -118,6 +118,21 @@ test("the header shows the principal and the latest import", async () => {
   expect(screen.getByText("PRINCIPAL-A · First principal · Imported Mon 23 Nov 09:00 by user-a")).toBeTruthy();
 });
 
+test("the diary's own toolbar carries the principal line and the view switcher, with no page heading above it", async () => {
+  await renderApp({
+    now: MONDAY_NOW,
+    seed: (s) => {
+      const a = s.principal("PRINCIPAL-A", { title: "First principal" });
+      importEvents(s, MONDAY_NOW, a, [syntheticEvent("a1")]);
+    },
+    children: ui,
+  });
+  const diary = document.querySelector<HTMLElement>("[data-diary-calendar]")!;
+  expect(diary.contains(screen.getByText("PRINCIPAL-A · First principal · Imported Mon 23 Nov 09:00 by user-a"))).toBe(true);
+  expect(diary.contains(screen.getByRole("group", { name: "View" }))).toBe(true);
+  expect(screen.getByRole("heading", { level: 1, name: "Calendar" }).className).toContain("sr-only");
+});
+
 test("the header names who imported", async () => {
   await renderApp({
     now: MONDAY_NOW,

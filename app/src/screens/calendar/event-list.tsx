@@ -9,6 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useApp } from "@/app/app-state";
 import { EmptyState } from "@/app/ui";
 import { formatDay, formatTime } from "@/domain/dates";
+import { useChrome } from "./chrome";
 import { DEFAULT_FILTER, filterRows, listRows, SHOWS, SORTS, WHENS, type ListFilter, type ListRow } from "./event-list-model";
 
 const PAGE_SIZE = 200;
@@ -67,6 +68,7 @@ function Line({ row }: { row: ListRow }) {
 }
 
 export function EventList({ principalId }: { principalId: string }) {
+  const { line, switcher } = useChrome();
   const { timezone, now } = useApp();
   const [events, overlays, cards, tasks] = [useRecords("events"), useRecords("overlays"), useRecords("cards"), useRecords("tasks")];
   const [filter, setFilter] = useState<ListFilter>(DEFAULT_FILTER);
@@ -85,6 +87,10 @@ export function EventList({ principalId }: { principalId: string }) {
         <Choice label="Show" options={SHOWS} value={filter.show} onChange={(show) => change({ show })} />
         <Choice label="Sort" options={SORTS} value={filter.sort} onChange={(sort) => change({ sort })} />
         <span className="text-sm text-muted-foreground">{rows.length} of {all.length}</span>
+        <div className="ml-auto flex items-center gap-2">
+          {line && <span className="font-mono text-xs text-muted-foreground">{line}</span>}
+          {switcher}
+        </div>
       </div>
       {rows.length === 0 ? (
         <EmptyState title="No meetings match" body="Change the search or filters to see more." />

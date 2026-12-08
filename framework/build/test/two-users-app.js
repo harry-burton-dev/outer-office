@@ -62,22 +62,37 @@ export function icsFiles() {
 
 // ---- getting about ----
 
-/** The principal's screens, which are tabs inside Calendar rather than sidebar items. */
-const CALENDAR_TABS = new Set(["Schedule Update", "Series", "Import", "Log", "Print"]);
+/** The principal's screens, which are tabs in the top bar rather than sidebar items. */
+const CALENDAR_TABS = new Set(["Calendar", "Schedule Update", "Series", "Import", "Log", "Print"]);
 
-/** Clicks a sidebar item by its name, or opens Calendar and then its tab. */
+/** Clicks a Calendar tab in the top bar, or opens the sidebar (closed by default) and clicks its item. */
 export const go = async (u, name) => {
-  const sidebar = (item) => u.page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: item, exact: true }).click();
-  if (!CALENDAR_TABS.has(name)) return sidebar(name);
-  await sidebar("Calendar");
-  await u.page.getByRole("tablist", { name: "Calendar" }).getByRole("tab", { name, exact: true }).click();
+  if (CALENDAR_TABS.has(name)) return u.page.getByRole("tablist", { name: "Calendar" }).getByRole("tab", { name, exact: true }).click();
+  const item = u.page.getByRole("navigation", { name: "Main" }).getByRole("button", { name, exact: true });
+  if (!(await item.isVisible()) || !(await item.evaluate((el) => el.getBoundingClientRect().right > 0))) {
+    await u.page.getByRole("button", { name: "Toggle Sidebar" }).first().click();
+  }
+  await item.click();
 };
 
-/** The principal switch's choices, in order, and which is pressed. */
-export const principalChoices = (u) =>
-  u.page.getByRole("group", { name: "Principal" }).getByRole("button").evaluateAll((buttons) => buttons.map((b) => ({ code: b.textContent, pressed: b.getAttribute("aria-pressed") === "true" }))).catch(() => []);
+/** The principal switch's choices, in order, and which is chosen. */
+export async function principalChoices(u) {
+  const box = u.page.getByRole("combobox", { name: "Principal" });
+  if (!(await box.isVisible().catch(() => false))) return [];
+  const chosen = (await box.textContent())?.trim();
+  await box.click();
+  const list = u.page.getByRole("listbox");
+  await list.waitFor();
+  const codes = await list.getByRole("option").allTextContents();
+  await u.page.keyboard.press("Escape");
+  await list.waitFor({ state: "hidden" });
+  return codes.map((code) => ({ code: code.trim(), pressed: code.trim() === chosen }));
+}
 
-export const choosePrincipal = (u, code) => u.page.getByRole("group", { name: "Principal" }).getByRole("button", { name: code, exact: true }).click();
+export async function choosePrincipal(u, code) {
+  await u.page.getByRole("combobox", { name: "Principal" }).click();
+  await u.page.getByRole("option", { name: code, exact: true }).click();
+}
 
 /** The open sheet or dialog. */
 export const dialog = (u) => u.page.getByRole("dialog");

@@ -80,7 +80,7 @@ export function Triage({ principalId }: { principalId: string }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-triage="">
       <WeekNav week={week}>
-        {!isViewer && <Button variant="outline" onClick={() => setDialog({ kind: "propose", day: week.days.includes(today) ? today : week.days[0] ?? today })}><PlusIcon />Propose</Button>}
+        {!isViewer && <Button size="sm" onClick={() => setDialog({ kind: "propose", day: week.days.includes(today) ? today : week.days[0] ?? today })}><PlusIcon />Propose</Button>}
         <LensMenu value={lensId} onChange={setLensId} />
       </WeekNav>
       <div className="grid min-h-0 flex-1 grid-cols-[3fr_2fr] gap-4">

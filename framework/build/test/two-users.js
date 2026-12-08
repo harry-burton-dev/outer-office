@@ -310,7 +310,7 @@ try {
   check("2. each passport is saved on its user's side", A.saved.join() === "alexexample.passport.json" && B.saved.join() === "blairsample.passport.json", `${A.saved} / ${B.saved}`);
   for (const u of [A, B]) {
     const listed = await readUntil(u, app.principalChoices, (c) => json(c.map((p) => p.code)) === json(["PRINCIPAL-A", "PRINCIPAL-B"]));
-    check(`2. ${u.label}: the sidebar's principal switch lists both principals`, listed, json(await app.principalChoices(u)));
+    check(`2. ${u.label}: the top bar's principal switch lists both principals`, listed, json(await app.principalChoices(u)));
   }
 
   await firstImport(A, B, files);

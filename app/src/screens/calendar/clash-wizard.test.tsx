@@ -1,5 +1,5 @@
 // The clash wizard on the calendar (OUT-85, brief 8.2): opened from the toolbar's
-// "Clashes (n)", nothing changes before Apply (B22), and Apply makes the fixes.
+// "Clashes n", nothing changes before Apply (B22), and Apply makes the fixes.
 import { afterEach, expect, test } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { overlaySet } from "@/domain/commands";
@@ -32,7 +32,7 @@ async function clashing(more?: (s: Seeder, a: string) => void) {
 
 test("the toolbar counts the clashes shown and opens the wizard on them", async () => {
   await clashing();
-  fireEvent.click(screen.getByRole("button", { name: "Clashes (1)" }));
+  fireEvent.click(screen.getByRole("button", { name: "Clashes 1" }));
   const dialog = screen.getByRole("dialog");
   expect(within(dialog).getByText("Hard clash")).toBeTruthy();
   expect(within(dialog).getByText("1 of 1")).toBeTruthy();
@@ -47,7 +47,7 @@ test("a day header's clash count opens the wizard on that day's clashes only", a
     syntheticEvent("w1", { subject: "Wednesday one", start: "2026-11-25T10:00:00Z", end: "2026-11-25T11:00:00Z" }),
     syntheticEvent("w2", { subject: "Wednesday two", start: "2026-11-25T10:30:00Z", end: "2026-11-25T11:30:00Z" }),
   ]));
-  expect(screen.getByRole("button", { name: "Clashes (2)" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Clashes 2" })).toBeTruthy();
   const opens = document.querySelectorAll<HTMLButtonElement>("[data-open-wizard]");
   expect(opens).toHaveLength(2);
   fireEvent.click(opens[0]!);
@@ -59,11 +59,11 @@ test("a day header's clash count opens the wizard on that day's clashes only", a
 test("Cancel, at a step or at the end, changes nothing (B22)", async () => {
   const { app } = await clashing();
   const before = snapshot(app);
-  fireEvent.click(screen.getByRole("button", { name: "Clashes (1)" }));
+  fireEvent.click(screen.getByRole("button", { name: "Clashes 1" }));
   fireEvent.click(screen.getByRole("radio", { name: "Set Press call quiet" }));
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(screen.queryByRole("dialog")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Clashes (1)" }));
+  fireEvent.click(screen.getByRole("button", { name: "Clashes 1" }));
   fireEvent.click(screen.getByRole("button", { name: "Next" }));
   expect(screen.getByRole("list", { name: "Chosen fixes" }).textContent).toBe("Move Press call to Tue 24 Nov, 08:00");
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -73,7 +73,7 @@ test("Cancel, at a step or at the end, changes nothing (B22)", async () => {
 test("Apply makes the chosen fixes: a move becomes a proposal and Outlook's copy stays", async () => {
   const { app, ids } = await clashing();
   const events = JSON.stringify(app.device.data.view("events").rows());
-  fireEvent.click(screen.getByRole("button", { name: "Clashes (1)" }));
+  fireEvent.click(screen.getByRole("button", { name: "Clashes 1" }));
   fireEvent.click(screen.getByRole("button", { name: "Next" }));
   fireEvent.click(screen.getByRole("button", { name: "Apply" }));
   expect(screen.queryByRole("dialog")).toBeNull();
@@ -83,7 +83,7 @@ test("Apply makes the chosen fixes: a move becomes a proposal and Outlook's copy
 
 test("a fix of your own: a note goes on both engagements", async () => {
   const { app, ids } = await clashing();
-  fireEvent.click(screen.getByRole("button", { name: "Clashes (1)" }));
+  fireEvent.click(screen.getByRole("button", { name: "Clashes 1" }));
   fireEvent.click(screen.getByRole("radio", { name: "Add a note to both" }));
   fireEvent.change(screen.getByRole("textbox", { name: "Note" }), { target: { value: "Ask the press office" } });
   fireEvent.click(screen.getByRole("button", { name: "Next" }));
@@ -94,7 +94,7 @@ test("a fix of your own: a note goes on both engagements", async () => {
 
 test("Skip leaves the clash, and with nothing chosen Apply is off", async () => {
   await clashing();
-  fireEvent.click(screen.getByRole("button", { name: "Clashes (1)" }));
+  fireEvent.click(screen.getByRole("button", { name: "Clashes 1" }));
   fireEvent.click(screen.getByRole("button", { name: "Skip" }));
   expect(screen.getByText("Every clash is left as it is.")).toBeTruthy();
   expect((screen.getByRole("button", { name: "Apply" }) as HTMLButtonElement).disabled).toBe(true);
@@ -108,7 +108,7 @@ test("quiet engagements aren't counted", async () => {
 test("a viewer's wizard makes suggestions and changes nothing else (D15)", async () => {
   const { app, ids } = await clashing((s) => s.viewer());
   const before = snapshot(app);
-  fireEvent.click(screen.getByRole("button", { name: "Clashes (1)" }));
+  fireEvent.click(screen.getByRole("button", { name: "Clashes 1" }));
   fireEvent.click(screen.getByRole("radio", { name: "Add a note to both" }));
   fireEvent.change(screen.getByRole("textbox", { name: "Note" }), { target: { value: "Ask about the call" } });
   fireEvent.click(screen.getByRole("button", { name: "Next" }));

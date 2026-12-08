@@ -49,6 +49,8 @@ export interface DiaryCalendarProps {
   renderEvent?: (event: DiaryEvent, time: string) => ReactNode;
   /** Extra toolbar controls, shown before the day and week tabs. */
   toolbarExtra?: ReactNode;
+  /** A line under the toolbar's dates. */
+  toolbarLine?: string;
   /** Called when an engagement is dropped, or moved with the keyboard and kept, with its new ISO UTC instants. */
   onMove?: (id: string, start: string, end: string) => void;
   /** Whether an entry can be moved; with onMove and no canMove, every timed entry can. All-day entries never can. */
@@ -220,7 +222,7 @@ function shows(info: { currentStart: Date; currentEnd: Date }, date: string, tim
 /** The least height of one hour in the day and week grids, in pixels. */
 const HOUR_MIN_PX = 80;
 
-export function DiaryCalendar({ events, view, date, timeZone, dayStart, dayEnd, onEventClick, onNavigate, onViewChange, renderEvent, toolbarExtra, onMove, canMove, renderDayHeader, clashAt, onFocusEntry, splitDays }: DiaryCalendarProps) {
+export function DiaryCalendar({ events, view, date, timeZone, dayStart, dayEnd, onEventClick, onNavigate, onViewChange, renderEvent, toolbarExtra, toolbarLine, onMove, canMove, renderDayHeader, clashAt, onFocusEntry, splitDays }: DiaryCalendarProps) {
   const controller = useCalendarController();
   const byId = useMemo(() => new Map(events.map((event) => [event.id, event])), [events]);
   const moves = onMove !== undefined;
@@ -337,7 +339,7 @@ export function DiaryCalendar({ events, view, date, timeZone, dayStart, dayEnd, 
   return (
     <div className="flex h-full min-h-0 flex-col rounded-sm border bg-background shadow-xs" data-diary-calendar="" onKeyDownCapture={onKeyDownCapture}
       onFocusCapture={onFocusEntry && ((e) => onFocusEntry(entryIdIn(e.target)))} onBlurCapture={onFocusEntry && (() => onFocusEntry(undefined))}>
-      <EventCalendarToolbar className="border-b p-3" controller={controller} availableViews={AVAILABLE_VIEWS}>
+      <EventCalendarToolbar className="border-b p-3" controller={controller} availableViews={AVAILABLE_VIEWS} subtitle={toolbarLine}>
         {toolbarExtra}
       </EventCalendarToolbar>
       <div className="min-h-0 grow">

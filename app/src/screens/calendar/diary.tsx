@@ -3,10 +3,11 @@
 // not yet in Outlook), down is the graveyard (gone from Outlook, or archived).
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRecords } from "@trellis/framework";
-import { PlusIcon } from "lucide-react";
+import { FunnelIcon, PlusIcon } from "lucide-react";
 import { collisions, lanes, splitDays, type Lane } from "@/calendar/lanes";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DiaryCalendar, viewRange, type DiaryEvent, type DiaryView } from "@/calendar/diary-calendar";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { Dialog } from "@/components/ui/dialog";
@@ -21,6 +22,7 @@ import { lensById } from "@/domain/lenses";
 import { TagMenu } from "@/tags/tag-menu";
 import { useRun } from "../tasks/use-run";
 import { DEFAULT_DAY_END, DEFAULT_DAY_START, diaryData, eventIdOf, newId, proposalIdOf, titleOf, type EventFace, type Layer, type Proposal } from "./calendar-data";
+import { useChrome } from "./chrome";
 import { CLASH_LABELS, EventFaceView, TONE_FILL, toneOf, type CardShape, type TitleLines } from "./event-face";
 import { cardFieldsOf, cardsOn, isComplete, progressOf, valuesOf } from "@/domain/cards";
 import { LayerSwitch } from "./layer-switch";
@@ -135,6 +137,7 @@ const typing = (target: EventTarget | null): boolean =>
 /** `overview`: anchors hold the meetings inside them, and three or more in a half hour collapse into "+N Clashes". */
 export function Diary({ principalId, overview = false }: { principalId: string; overview?: boolean }) {
   const { timezone, today, now, isViewer, openPanel } = useApp();
+  const chrome = useChrome();
   const office = useOffice();
   const events = useRecords("events");
   const overlays = useRecords("overlays");
@@ -460,18 +463,20 @@ export function Diary({ principalId, overview = false }: { principalId: string; 
         splitDays={split}
         onFocusEntry={setCardFor}
         renderDayHeader={layer === "graveyard" ? undefined : renderDayHeader}
+        toolbarLine={chrome.line}
         toolbarExtra={
           <>
-            {!isViewer && <Button variant="outline" onClick={propose}><PlusIcon />Propose</Button>}
+            {!isViewer && <Button size="sm" onClick={propose}><PlusIcon />Propose</Button>}
             {(clashCount > 0 || onlyClashes) && (
               <span className="inline-flex">
-                <Button variant={onlyClashes ? "default" : "outline"} className="rounded-r-none" aria-pressed={onlyClashes} onClick={() => setOnlyClashes(!onlyClashes)}>Only clashes</Button>
-                <Button variant="outline" className="rounded-l-none border-l-0" disabled={clashCount === 0} onClick={() => setDialog({ kind: "wizard", ...shownRange })} data-clash-count="">Clashes ({clashCount})</Button>
+                <Button variant={onlyClashes ? "secondary" : "outline"} size="sm" className="rounded-r-none" aria-pressed={onlyClashes} onClick={() => setOnlyClashes(!onlyClashes)}><FunnelIcon />Only clashes</Button>
+                <Button variant="outline" size="sm" className="rounded-l-none border-l-0" disabled={clashCount === 0} onClick={() => setDialog({ kind: "wizard", ...shownRange })} data-clash-count="">Clashes <Badge variant="outline" className="border-destructive/60 font-mono text-destructive">{clashCount}</Badge></Button>
               </span>
             )}
             {layer === "proposed" && <LiveAlpha value={liveAlpha} onChange={setLiveAlpha} />}
             <LensMenu value={lensId} onChange={setLensId} />
             <LayerSwitch value={layer} onChange={setLayer} />
+            {chrome.switcher}
           </>
         }
       />

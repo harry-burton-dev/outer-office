@@ -36,7 +36,7 @@ export function DaySummaryView({ summary, onClashes }: { summary: DaySummary; on
   if (!hasWarnings(summary)) return null;
   const items = summaryItems(summary);
   return (
-    <ul className="mt-1 flex flex-wrap gap-x-1.5 gap-y-0.5 text-xs tabular-nums normal-case" aria-label="Day summary" data-day-summary="">
+    <ul className="ml-auto flex flex-wrap gap-x-1.5 font-mono gap-y-0.5 text-xs tabular-nums normal-case" aria-label="Day summary" data-day-summary="">
       {items.map((item) => {
         const content = (
           <>

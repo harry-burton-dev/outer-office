@@ -244,7 +244,7 @@ blockEventClass={(info) => cn(
       )}
       dayHeaderInnerClass={(info) => cn(
         info.isToday && info.level && 'relative',
-        'p-2 flex flex-col',
+        'p-2 flex flex-wrap items-baseline gap-x-1.5',
         info.hasNavLink && 'hover:bg-foreground/5 -outline-offset-3',
       )}
       dayHeaderContent={(info) => (
@@ -255,13 +255,16 @@ blockEventClass={(info) => cn(
           {info.dayNumberText && (
             <div
               className={cn(
-                info.isToday && 'font-bold',
-                info.isNarrow ? 'text-base' : 'text-lg',
+                'font-semibold',
+                info.isNarrow ? 'text-sm' : 'text-base',
               )}
             >{info.dayNumberText}</div>
           )}
           {info.weekdayText && (
-            <div className="text-xs font-medium text-muted-foreground">{info.weekdayText}</div>
+            <div className="text-sm font-semibold">{info.weekdayText}</div>
+          )}
+          {info.isToday && !info.isNarrow && (
+            <div className="text-xs font-semibold uppercase text-primary">Today</div>
           )}
           {dayHeaderExtra && !info.inPopover && dayHeaderExtra(info.date)}
         </>
