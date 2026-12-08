@@ -84,7 +84,8 @@ export function DiaryInboxProvider({ canApply, timeZone, now, children }: DiaryI
         continue;
       }
       const outcome = applyDiaryUpdate(entry.update, { principals, events, timeZone, privatePolicy, now, run });
-      const base = { now, flow: DIARY_SYNC, principal: entry.update.principal, file, fileAt: entry.update.generatedAt, events: entry.update.payload.events.length, reason: entry.update.note };
+      const notes = [entry.update.note, outcome.kind === "refused" ? undefined : outcome.note].filter(Boolean).join(". ");
+      const base = { now, flow: DIARY_SYNC, principal: entry.update.principal, file, fileAt: entry.update.generatedAt, events: entry.update.payload.events.length, reason: notes || undefined };
       if (outcome.kind === "applied") record({ ...base, outcome: "applied", added: outcome.added, changed: outcome.changed, gone: outcome.gone });
       else record(outcome.kind === "refused" ? { ...base, outcome: "refused", reason: outcome.reason } : { ...base, outcome: "unchanged" });
       if (outcome.kind === "refused") setRefused((current) => new Map(current).set(entry.update.path, outcome.reason));
@@ -96,7 +97,8 @@ export function DiaryInboxProvider({ canApply, timeZone, now, children }: DiaryI
   const shown = useMemo(
     () => entries.map((e): InboxEntry => {
       const reason = e.ok ? refused.get(e.update.path) : undefined;
-      return e.ok && reason !== undefined ? { ok: false, principal: e.update.principal, path: e.update.path, reason } : e;
+      // A held-back update keeps its payload, so the Import screen can review it and apply it as a person.
+      return e.ok && reason !== undefined ? { ok: false, principal: e.update.principal, path: e.update.path, reason, update: e.update } : e;
     }),
     [entries, refused],
   );

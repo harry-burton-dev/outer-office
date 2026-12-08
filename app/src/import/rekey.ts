@@ -42,9 +42,35 @@ function near<T extends { start: string }>(list: readonly T[], other: readonly {
   return list.filter((e) => Date.parse(e.start) > first && Date.parse(e.start) < last);
 }
 
+/** The seriesId of the pairs of meetings that came back with new Outlook IDs (see sameMeetings). */
+export const NEW_IDS = "new-outlook-ids";
+
+const sameKey = (e: { subject: string; start: string; end: string }): string => `${e.subject}\u0000${Date.parse(e.start)}\u0000${Date.parse(e.end)}`;
+
+/**
+ * Gone meetings that are in the file again with a new key: the same subject, start and end,
+ * one to one. Outlook or the sync's route can change a meeting's ID (an .ics diary first
+ * synced from Graph, say), and without this its notes would stay on a gone copy.
+ */
+function sameMeetings(gone: readonly StoredEvent[], added: readonly ImportedEvent[], paired: ReadonlySet<StoredEvent>): SeriesRekey | null {
+  const count = <T extends { subject: string; start: string; end: string }>(list: readonly T[]) => {
+    const by = new Map<string, T[]>();
+    for (const e of list) by.set(sameKey(e), [...(by.get(sameKey(e)) ?? []), e]);
+    return by;
+  };
+  const olds = count(gone.filter((e) => !paired.has(e)));
+  const news = count(added);
+  const pairs: RekeyPair[] = [];
+  for (const [key, from] of olds) {
+    const to = news.get(key);
+    if (from.length === 1 && to?.length === 1) pairs.push({ from: from[0]!, to: to[0]! });
+  }
+  return pairs.length === 0 ? null : { seriesId: NEW_IDS, subject: "Meetings with new Outlook IDs", pairs: pairs.sort((x, y) => x.from.start.localeCompare(y.from.start)), ambiguous: false };
+}
+
 /**
  * Each series where this diff marks occurrences gone and adds others near
- * them. An occurrence that only joins the end of the window as days pass is
+ * them, then any other gone meetings that came back with new keys (sameMeetings). An occurrence that only joins the end of the window as days pass is
  * not near a gone one, so an ordinary deletion is never read as a re-key.
  */
 export function findRekeys(diff: Pick<ImportDiff, "added" | "gone">): SeriesRekey[] {
@@ -60,7 +86,11 @@ export function findRekeys(diff: Pick<ImportDiff, "added" | "gone">): SeriesReke
     const far = pairs.some((p) => Math.abs(Date.parse(p.to.start) - Date.parse(p.from.start)) >= MAX_SHIFT_MS);
     rekeys.push({ seriesId, subject: to[0]?.subject ?? from[0]?.subject ?? "", pairs, ambiguous: from.length !== to.length || far });
   }
-  return rekeys.sort((a, b) => a.seriesId.localeCompare(b.seriesId));
+  rekeys.sort((a, b) => a.seriesId.localeCompare(b.seriesId));
+  const paired = new Set(rekeys.filter((r) => !r.ambiguous).flatMap((r) => r.pairs.map((p) => p.from)));
+  const pairedTo = new Set(rekeys.filter((r) => !r.ambiguous).flatMap((r) => r.pairs.map((p) => p.to)));
+  const same = sameMeetings(diff.gone, diff.added.filter((e) => !pairedTo.has(e)), paired);
+  return same ? [...rekeys, same] : rekeys;
 }
 
 /** The reason a sync is held back when a series changed in a way it can't pair. */

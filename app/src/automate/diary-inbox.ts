@@ -26,7 +26,7 @@ export interface DiaryUpdate {
 
 export type InboxEntry =
   | { ok: true; update: DiaryUpdate }
-  | { ok: false; principal: string; path: string; reason: string };
+  | { ok: false; principal: string; path: string; reason: string; update?: DiaryUpdate };
 
 /** What was read from a file, kept while its size and modified time are unchanged, so a big file is read once. */
 export type InboxCache = Map<string, { size: number; lastModified: number; entry: InboxEntry }>;

@@ -61,6 +61,8 @@ export interface DiaryPayload {
   count: number;
   masters?: readonly { id: string; iCalUId: string }[];
   events: readonly DiaryEvent[];
+  /** UIDs the payload can't speak for, so their stored events are never marked gone; "all" when it may be missing any of the diary. */
+  keep?: "all" | readonly string[];
 }
 
 export interface AutomateParseOptions {
@@ -242,10 +244,21 @@ function read(payload: DiaryPayload, options: AutomateParseOptions, warn: (m: st
   let privateCount = 0;
   const seen = new Set<string>();
   const events: ImportedEvent[] = [];
+  // One meeting the app can't read is left as it was, not a reason to refuse the whole diary.
+  const skipped: string[] = [];
+  const kept = new Set<string>();
   for (const item of payload.events) {
     if (item.type === "seriesMaster" || item.isCancelled === true) continue;
     const isPrivate = PRIVATE_SENSITIVITIES.has(item.sensitivity);
-    const event = toImported(item, masters, options.timeZone, isPrivate);
+    let event: ImportedEvent;
+    try {
+      event = toImported(item, masters, options.timeZone, isPrivate);
+    } catch (error: unknown) {
+      if (!(error instanceof Refusal)) throw error;
+      skipped.push(error.message);
+      kept.add((item.seriesMasterId && masters.get(item.seriesMasterId)) || item.iCalUId);
+      continue;
+    }
     const startMs = Date.parse(event.start);
     if (startMs < windowStartMs || startMs >= windowEndMs) continue;
     if (isPrivate) privateCount += 1;
@@ -258,6 +271,9 @@ function read(payload: DiaryPayload, options: AutomateParseOptions, warn: (m: st
     seen.add(key);
     events.push(event);
   }
+  if (skipped.length === 1) warn(`${skipped[0]} That meeting was left as it was.`);
+  if (skipped.length > 1) warn(`${skipped.length} meetings were left as they were. The first: ${skipped[0]}`);
+  const keep = payload.keep === "all" ? "all" : [...new Set([...(payload.keep ?? []), ...kept])];
   return {
     events: events.sort(compareEvents),
     rangeStart: toIso(windowStartMs),
@@ -265,14 +281,16 @@ function read(payload: DiaryPayload, options: AutomateParseOptions, warn: (m: st
     droppedPrivate: masking ? 0 : privateCount,
     maskedPrivate: masking ? privateCount : 0,
     warnings: [],
+    ...(keep.length > 0 && { keep }),
   };
 }
 
 /**
  * Turns a diary payload into a ParseResult. Unlike an .ics file, the payload
  * says exactly which window it covers, so the range is that window: an event
- * deleted from the diary inside it shows as gone. A payload that can't be
- * keyed safely is refused whole (no events, one warning), never applied in part.
+ * deleted from the diary inside it shows as gone. A meeting that can't be keyed
+ * safely is left out with a warning, and its UID kept so it isn't marked gone; a
+ * payload with none that can be (or whose count is off) is refused whole.
  */
 export function parseAutomate(payload: DiaryPayload, options: AutomateParseOptions): ParseResult {
   const refused = (message: string): ParseResult => ({

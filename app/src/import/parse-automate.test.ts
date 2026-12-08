@@ -135,6 +135,21 @@ describe("parseAutomate", () => {
   });
 });
 
+describe("parseAutomate leaves a meeting it can't read as it was", () => {
+  test("the rest of the diary is read, the meeting's UID is kept so it isn't marked gone, and one warning says why", () => {
+    const result = parseAutomate({ ...MAIN_PAYLOAD, masters: [] }, MASK);
+    const skipped = MAIN_PAYLOAD.events.filter((e) => e.seriesMasterId && e.type !== "seriesMaster");
+    expect(result.events.length).toBeGreaterThan(0);
+    expect(result.events.every((e) => e.recurrenceId === "")).toBe(true);
+    expect(result.keep).toEqual([...new Set(skipped.map((e) => e.iCalUId))]);
+    expect(result.warnings).toEqual([expect.stringMatching(new RegExp(`^${skipped.length} meetings were left as they were. The first: .*missing from masters`))]);
+  });
+
+  test("a payload marked keep all keeps all", () => {
+    expect(parseAutomate({ ...MAIN_PAYLOAD, keep: "all" }, MASK).keep).toBe("all");
+  });
+});
+
 describe("parseAutomate refuses a payload it can't key safely", () => {
   const refusal = (payload: DiaryPayload) => {
     const result = parseAutomate(payload, MASK);
@@ -147,8 +162,9 @@ describe("parseAutomate refuses a payload it can't key safely", () => {
     expect(refusal({ ...MAIN_PAYLOAD, count: MAIN_PAYLOAD.count + 1 })).toMatch(/cut off/);
   });
 
-  test("when an occurrence's series is missing from masters", () => {
-    expect(refusal({ ...MAIN_PAYLOAD, masters: [] })).toMatch(/missing from masters/);
+  test("when its only event's series is missing from masters", () => {
+    const [first] = MAIN_PAYLOAD.events.filter((e) => e.seriesMasterId);
+    expect(refusal(withEvents([first as DiaryEvent], { masters: [] }))).toMatch(/missing from masters/);
   });
 
   test("when an occurrence has no originalStart", () => {

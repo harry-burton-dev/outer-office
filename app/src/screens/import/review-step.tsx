@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useApp } from "@/app/app-state";
 import { formatDay, formatTime } from "@/domain/dates";
 import { marksMostGone, storedInRange } from "@/import/diff";
+import { NEW_IDS } from "@/import/rekey";
 import type { ImportDiff } from "@/import/types";
 import type { ImportSource } from "./use-import-flow";
 import { CHANGE_ROW_CAP, changeRows, changesAnything, countsLine, type PrivatePolicy } from "./import-model";
@@ -80,7 +81,7 @@ function SeriesChanges({ diff }: { diff: ImportDiff }) {
     <section aria-label="Series changed" className="flex flex-col gap-2">
       {rekeys.map((r) => (
         <div key={r.seriesId} className="flex flex-col gap-1">
-          <p className="text-sm font-medium">{r.subject} changed its pattern</p>
+          <p className="text-sm font-medium">{r.seriesId === NEW_IDS ? `${r.pairs.length} meetings came back with new Outlook IDs` : `${r.subject} changed its pattern`}</p>
           <p className="text-sm text-muted-foreground">
             {r.ambiguous
               ? "Its old and new occurrences don't pair up one to one, so notes, cards, tasks and proposals stay on the old ones."
