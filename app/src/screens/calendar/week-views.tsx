@@ -11,7 +11,7 @@ import { lensById } from "@/domain/lenses";
 import { DEFAULT_DAY_END, DEFAULT_DAY_START, diaryData, type DiaryData } from "./calendar-data";
 import { useChrome } from "./chrome";
 import { weekDays, type WeekEntry } from "./week-model";
-import type { DiaryEvent } from "@/calendar/diary-calendar";
+import type { DiaryEvent } from "@/calendar/diary-model";
 
 export type WeekItem = WeekEntry & DiaryEvent;
 

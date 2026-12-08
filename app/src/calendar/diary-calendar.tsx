@@ -13,21 +13,8 @@ import { dateIn, formatDay, formatTime, instantIn } from "@/domain/dates";
 import { EventCalendarToolbar } from "@/components/event-calendar-toolbar";
 import { EventCalendarViews } from "@/components/ui/event-calendar-views";
 import { EventCalendarCloseIcon } from "@/components/event-calendar-icons";
+import { addDay, MONDAY, viewRange, weekday, type DiaryEvent, type DiaryView } from "./diary-model";
 
-/** One diary entry. `start` and `end` are ISO instants in UTC (ending in Z). */
-export interface DiaryEvent {
-  id: string;
-  title: string;
-  start: string;
-  end: string;
-  allDay: boolean;
-  /** The event's colour, from its first tag. */
-  colour?: string;
-  /** Its lane on a day that splits (see lanes.ts): Primary, or column `col` of `cols` in the side lane. Left out keeps the full width. */
-  lane?: "primary" | { col: number; cols: number };
-}
-
-export type DiaryView = "day" | "week";
 
 export interface DiaryCalendarProps {
   events: readonly DiaryEvent[];
@@ -72,12 +59,10 @@ const MOVING_PLUGINS = [timeGridPlugin, interactionPlugin];
 /** Drags and arrow keys move in steps of this many minutes. */
 export const SNAP_MINUTES = 15;
 const SNAP = "00:15:00";
-const MONDAY = 1;
 const SUNDAY = 0;
 const SATURDAY = 6;
 const WEEKEND = [SUNDAY, SATURDAY];
 const DAY_MINUTES = 24 * 60;
-const DAY_MS = 86_400_000;
 const HOUR_24 = { hour: "2-digit", minute: "2-digit", hour12: false } as const;
 
 /** The Today button's accessible name starts with its visible text ("This Week" alone would not contain "Today"). */
@@ -98,8 +83,6 @@ export function dayIn(instant: Date, timeZone: string): string {
   return dateIn(instant.toISOString(), timeZone);
 }
 
-const addDay = (date: string, days: number): string => new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
-const weekday = (date: string): number => new Date(`${date}T00:00:00Z`).getUTCDay();
 const minuteOfDay = (time: string): number => {
   const [h = 0, m = 0] = time.split(":").map(Number);
   return h * 60 + m;
@@ -111,13 +94,6 @@ const clock = (minutes: number): string => shiftTime("00:00", minutes / 60);
 function wallClock(instant: string, timeZone: string): { date: string; minute: number } {
   const [hour = 0, minute = 0] = formatTime(instant, timeZone).split(":").map(Number);
   return { date: dateIn(instant, timeZone), minute: hour * 60 + minute };
-}
-
-/** The days a view shows, first and after-last, as YYYY-MM-DD: the date itself, or its Monday-to-Sunday week. */
-export function viewRange(view: DiaryView, date: string): { first: string; end: string } {
-  if (view === "day") return { first: date, end: addDay(date, 1) };
-  const first = addDay(date, -((weekday(date) - MONDAY + 7) % 7));
-  return { first, end: addDay(first, 7) };
 }
 
 export interface DiaryWindow {

@@ -73,6 +73,10 @@ export function eventsForPrincipal(events: readonly Event[], principal: string):
   return events.filter((e) => live(e) && e.principal === principal && e.gone !== true).sort(byStart);
 }
 
+export const MASKED_TITLE = "Private, busy";
+/** An event's title as the office sees it: masked ones show only that they are busy. */
+export const titleOf = (event: Event): string => (event.masked === true ? MASKED_TITLE : event.subject?.trim() || "Untitled");
+
 const personOf = (people: readonly Person[], userId: string) => people.find((p) => live(p) && p.userId === userId);
 
 export const isViewer = (people: readonly Person[], userId: string): boolean => personOf(people, userId)?.mode === "viewer";

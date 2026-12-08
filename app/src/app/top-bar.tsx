@@ -8,13 +8,26 @@ import { HealthIndicator, useSession } from "@trellis/framework";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useApp } from "./app-state";
 import { CountBadge } from "./ui";
 import { ThemeToggle } from "./theme";
 import { useNeedsYou } from "./updates-data";
 import { usePeople } from "./people";
-import { isTaskScreen, PrincipalTabs } from "./screen-content";
+import { isPrincipalScreen, isTaskScreen, PRINCIPAL_TABS, type Screen } from "./screens";
 import { PrincipalSwitch } from "./principal-switch";
+
+/** The Calendar's sub-tabs, in the top bar; none is chosen on the other screens. */
+function PrincipalTabs() {
+  const { screen, go } = useApp();
+  return (
+    <Tabs value={isPrincipalScreen(screen) ? screen : null} onValueChange={(next: unknown) => typeof next === "string" && isPrincipalScreen(next as Screen) && go(next as Screen)}>
+      <TabsList variant="line" aria-label="Calendar">
+        {PRINCIPAL_TABS.map((t) => <TabsTrigger key={t.screen} value={t.screen}>{t.label}</TabsTrigger>)}
+      </TabsList>
+    </Tabs>
+  );
+}
 
 function NeedsActionButton() {
   const { openPanel } = useApp();

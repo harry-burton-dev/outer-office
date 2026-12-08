@@ -11,7 +11,7 @@ import { TaskPanel } from "@/panels/task-panel";
 import { PrivacyNotice } from "@/dialogs/privacy-notice";
 import { QuickAddDialog } from "@/dialogs/quick-add-dialog";
 import { useApp, type Panel } from "./app-state";
-import { isTaskScreen } from "./screen-content";
+import { isTaskScreen } from "./screens";
 
 function PanelBody({ panel }: { panel: Exclude<Panel, null> }) {
   if (panel.kind === "engagement") return <EngagementPanel key={panel.id} eventId={panel.id} />;

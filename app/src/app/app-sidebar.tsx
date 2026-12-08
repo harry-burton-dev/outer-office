@@ -14,10 +14,10 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
-import { useApp, type Screen } from "./app-state";
+import { useApp } from "./app-state";
 import { APP_NAME, useOffice, useSharedProject } from "./frame-data";
 import { useActivePrincipals } from "./principals";
-import { isPrincipalScreen } from "./screen-content";
+import { isPrincipalScreen, type Screen } from "./screens";
 
 interface NavItem {
   screen: Screen;

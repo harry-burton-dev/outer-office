@@ -9,8 +9,8 @@ import { DEFAULT_SCHEME, type SchemeId } from "@/domain/schemes";
 import { isViewer as isViewerIn } from "@/domain/selectors";
 import { DiaryInboxProvider } from "@/automate/diary-inbox-state";
 import { resolvePrincipal, useActivePrincipals } from "./principals";
+import type { Screen } from "./screens";
 
-export type Screen = "home" | "calendar" | "triage" | "schedule" | "series" | "import" | "log" | "print" | "inbox" | "today" | "project" | "bin" | "tags" | "templates" | "stats" | "automate" | "alerts";
 export type Panel =
   | { kind: "engagement"; id: string }
   | { kind: "task"; id: string }

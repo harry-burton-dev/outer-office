@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/app/app-state";
 import { dateIn, formatDay, formatTime } from "@/domain/dates";
-import { collisions } from "@/calendar/lanes";
+import { collisions } from "@/domain/lanes";
 import { fillOf } from "./event-face";
 import { hourSpan, packRows, positionOf, timedOn } from "./week-model";
 import { useWeek, WeekNav, type WeekItem } from "./week-views";

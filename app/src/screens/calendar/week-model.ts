@@ -2,7 +2,7 @@
 // the rows each day needs so nothing overlaps, the hours to show, each day's free
 // time, and the clashing meetings grouped into conflicts with their overlap maths.
 import { dateIn, formatTime } from "@/domain/dates";
-import { viewRange } from "@/calendar/diary-calendar";
+import { viewRange } from "@/calendar/diary-model";
 
 export interface WeekEntry {
   id: string;

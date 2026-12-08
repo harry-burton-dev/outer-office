@@ -6,7 +6,7 @@ import { dateIn, addDays } from "./dates";
 import { cardFieldsOf, cardsOn, optionsOf, progressOf, valuesOf, type Card, type Template, type TemplateField } from "./cards";
 import { eventsForPrincipal, byOrder, type Event, type Overlay, type Task } from "./selectors";
 import { eventTags, type Tag } from "./tags";
-import { collisions, isHoldTitle } from "@/calendar/lanes";
+import { collisions, isHoldTitle } from "./lanes";
 import { isInside, overviewParents } from "./clashes";
 
 export const PRIVATE_TITLE = "Private, busy";

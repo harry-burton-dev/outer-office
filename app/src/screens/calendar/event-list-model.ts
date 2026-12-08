@@ -2,7 +2,7 @@
 // office's side of each (clash, prep cards, open tasks, notes), filtered and sorted.
 import type { RowOf } from "@trellis/framework";
 import { clashes, clashesByEvent } from "@/domain/clashes";
-import { titleOf } from "./calendar-data";
+import { titleOf } from "@/domain/selectors";
 
 type Event = RowOf<"events">;
 

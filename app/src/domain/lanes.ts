@@ -7,7 +7,7 @@
 // that start before or end after the office day. In the side lane a hold always shows:
 // overlapping holds sit side by side in it. Any other meeting that overlaps one
 // already shown collapses into that one's "+N more".
-import { dateIn, formatTime } from "@/domain/dates";
+import { dateIn, formatTime } from "./dates";
 
 export interface LaneEntry {
   id: string;

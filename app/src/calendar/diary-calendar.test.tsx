@@ -5,7 +5,8 @@
 // is checked through the time FullCalendar prints on each event.
 import { afterEach, beforeAll, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { DiaryCalendar, dayIn, diaryWindow, shifted, shiftTime, viewRange, type DiaryCalendarProps, type DiaryEvent } from "./diary-calendar";
+import { DiaryCalendar, dayIn, diaryWindow, shifted, shiftTime, type DiaryCalendarProps } from "./diary-calendar";
+import type { DiaryEvent } from "./diary-model";
 import { SPIKE_TIME_ZONE, SPIKE_WEEK, SYNTHETIC_EVENTS } from "./spike/synthetic-events";
 
 afterEach(cleanup);
@@ -163,12 +164,6 @@ test("the grid runs from an hour before the day starts to an hour after it ends"
 
 const at = (id: string, start: string, end: string, allDay = false): DiaryEvent => ({ id, title: id, start, end, allDay });
 const LONDON = "Europe/London";
-
-test("viewRange is the day, or its Monday-to-Sunday week", () => {
-  expect(viewRange("day", "2026-11-28")).toEqual({ first: "2026-11-28", end: "2026-11-29" });
-  expect(viewRange("week", "2026-11-25")).toEqual({ first: "2026-11-23", end: "2026-11-30" });
-  expect(viewRange("week", "2026-11-29")).toEqual({ first: "2026-11-23", end: "2026-11-30" });
-});
 
 test("diaryWindow keeps the office day when every event fits it", () => {
   expect(diaryWindow([at("a", "2026-11-24T09:00:00Z", "2026-11-24T10:00:00Z")], "week", "2026-11-23", LONDON, "08:00", "18:00"))

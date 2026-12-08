@@ -190,7 +190,7 @@
   @page { margin: 15mm; }
 }
 
-/* Two-lane days (calendar/lanes.ts): on a day that splits, Primary takes the left 65% and
+/* Two-lane days (domain/lanes.ts): on a day that splits, Primary takes the left 65% and
    Holds / Clashes / Fringe the right 35%, split into side-by-side columns k of n where holds
    overlap. FullCalendar places each event's harness with an inline inset; these win over it. */
 :has(> .oo-lane-primary) { inset-inline: 0% 35% !important; }

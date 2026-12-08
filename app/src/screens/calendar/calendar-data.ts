@@ -1,9 +1,9 @@
 // Pure mapping from stored rows to what the diary shows: one DiaryEvent per
 // live, non-gone event, the marks on each, and the latest import line.
 import type { RowOf } from "@trellis/framework";
-import type { DiaryEvent } from "@/calendar/diary-calendar";
-import { isHoldTitle } from "@/calendar/lanes";
-import { eventsForPrincipal, type Event, type Overlay } from "@/domain/selectors";
+import type { DiaryEvent } from "@/calendar/diary-model";
+import { isHoldTitle } from "@/domain/lanes";
+import { eventsForPrincipal, titleOf, type Event, type Overlay } from "@/domain/selectors";
 import { eventTags, type Tag } from "@/domain/tags";
 import { ARCHIVE_REASONS } from "@/domain/commands/overlay";
 import { LENS_COLOUR, lensFill, type Lens } from "@/domain/lenses";
@@ -29,7 +29,6 @@ export const proposalIdOf = (entryId: string): string | undefined => (entryId.st
 export const eventIdOf = (entryId: string): string => (entryId.endsWith(GHOST) ? entryId.slice(0, -GHOST.length) : entryId);
 export type ImportRow = RowOf<"imports">;
 
-export const MASKED_TITLE = "Private, busy";
 export const MAX_MARKS = 2;
 export const DEFAULT_DAY_START = "08:00";
 export const DEFAULT_DAY_END = "18:00";
@@ -82,7 +81,6 @@ export function marksFor(event: Event, overlay: Overlay | undefined): Mark[] {
   return all.filter((mark): mark is Mark => mark !== false).slice(0, MAX_MARKS);
 }
 
-export const titleOf = (event: Event): string => (event.masked === true ? MASKED_TITLE : event.subject?.trim() || "Untitled");
 
 export interface DiaryData {
   events: DiaryEvent[];

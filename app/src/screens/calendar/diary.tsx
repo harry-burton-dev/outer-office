@@ -4,22 +4,24 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRecords } from "@trellis/framework";
 import { PlusIcon } from "lucide-react";
-import { collisions, lanes, splitDays, type Lane } from "@/calendar/lanes";
+import { collisions, lanes, splitDays, type Lane } from "@/domain/lanes";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { DiaryCalendar, type DiaryEvent, type DiaryView } from "@/calendar/diary-calendar";
+import { DiaryCalendar } from "@/calendar/diary-calendar";
+import type { DiaryEvent, DiaryView } from "@/calendar/diary-model";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { Dialog } from "@/components/ui/dialog";
 import { useApp } from "@/app/app-state";
 import { useOffice } from "@/app/frame-data";
 import { formatDay, formatTime } from "@/domain/dates";
+import { titleOf } from "@/domain/selectors";
 import { commands } from "@/domain/commands";
 import { ARCHIVE_REASONS } from "@/domain/commands/overlay";
 import type { NewMeeting } from "@/domain/commands/proposals";
 import { lensById } from "@/domain/lenses";
 import { TagMenu } from "@/tags/tag-menu";
 import { useRun } from "../tasks/use-run";
-import { DEFAULT_DAY_END, DEFAULT_DAY_START, diaryData, eventIdOf, newId, proposalIdOf, titleOf, type EventFace, type Layer, type Proposal } from "./calendar-data";
+import { DEFAULT_DAY_END, DEFAULT_DAY_START, diaryData, eventIdOf, newId, proposalIdOf, type EventFace, type Layer, type Proposal } from "./calendar-data";
 import { useChrome } from "./chrome";
 import { CLASH_LABELS, EventFaceView, fillOf, isRoutine, type CardShape, type TitleLines } from "./event-face";
 import type { SchemeId } from "@/domain/schemes";
@@ -180,7 +182,7 @@ export function Diary({ principalId, overview = false }: { principalId: string; 
     return diaryData(events, overlays, principalId, tags, lens && lensNow !== null ? { lens, now: new Date(lensNow) } : undefined, { layer, proposals, liveAlpha, suggested }, timezone, overview);
   }, [events, overlays, principalId, tags, lensId, lensNow, layer, proposals, liveAlpha, timezone, suggestions, overview]);
 
-  // Two-lane days: Primary on the left, Holds / Clashes / Fringe on the right (calendar/lanes.ts).
+  // Two-lane days: Primary on the left, Holds / Clashes / Fringe on the right (domain/lanes.ts).
   const dayStart = office?.dayStart || DEFAULT_DAY_START;
   const dayEnd = office?.dayEnd || DEFAULT_DAY_END;
   const laneEntries = useMemo(

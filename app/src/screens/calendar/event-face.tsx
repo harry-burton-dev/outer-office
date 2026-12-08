@@ -5,7 +5,8 @@ import { TagDot } from "@/tags/tag-dot";
 import { formatTime } from "@/domain/dates";
 import type { ClashSeverity } from "@/domain/clashes";
 import type { SchemeId } from "@/domain/schemes";
-import { MASKED_TITLE, type EventFace } from "./calendar-data";
+import { MASKED_TITLE } from "@/domain/selectors";
+import type { EventFace } from "./calendar-data";
 
 /** How each clash severity reads, for the edge's label and the hover text. */
 export const CLASH_LABELS: Record<ClashSeverity, string> = { hard: "Clash", soft: "Soft clash", away: "Clashes with time away" };
