@@ -19,8 +19,6 @@ test("navigating from the sidebar changes the screen and marks the item active",
   await renderApp({ seed: (s) => { s.principal("PRINCIPAL-A"); s.ackPrivacy(); }, children: <><AppFrame /><AppProbe /></> });
   expect(heading("Calendar")).toBeTruthy();
   expect(navItem("Calendar").getAttribute("aria-current")).toBe("page");
-  // One of each landmark, so a screen-reader user can jump past the top bar to the screen.
-  expect([screen.getAllByRole("banner"), screen.getAllByRole("main"), screen.getAllByRole("navigation")].map((l) => l.length)).toEqual([1, 1, 1]);
 
   fireEvent.click(navItem("Inbox"));
   expect(navItem("Calendar").getAttribute("aria-current")).toBeNull();

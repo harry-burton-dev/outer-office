@@ -22,9 +22,10 @@ export function AppFrame() {
           <div className="px-3 pt-3 empty:hidden print:hidden">
             <ConflictPrompt />
           </div>
-          <main className="min-h-0 flex-1 overflow-auto p-3 print:overflow-visible print:p-0">
+          {/* A div, not <main>: the framework shell around the frame is already the main landmark. */}
+          <div className="min-h-0 flex-1 overflow-auto p-3 print:overflow-visible print:p-0">
             <ScreenContent />
-          </main>
+          </div>
         </div>
         <PanelHost />
         <QuickAddHost />
