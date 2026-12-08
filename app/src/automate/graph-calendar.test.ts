@@ -51,8 +51,7 @@ describe("readGraphCalendar", () => {
   test.each([
     ["notes.json", { value: [] }, "is not the time the flow ran"],
     [NAME, { error: { code: "ErrorAccessDenied", message: "Access is denied." } }, "error from Outlook: Access is denied"],
-    [NAME, { items: [] }, "not the response of a calendarView request"],
-    [NAME, { value: [], "@odata.nextLink": "https://graph.microsoft.com/next" }, "too few to cover a whole day"],
+    [NAME, { items: [] }, "not a list of Outlook events. Check that Create file's content is the Body"],
     [NAME, { value: [{ ...(graphResponse().value[0] as object), type: undefined }] }, "no type. Check the $select"],
     [NAME, { value: [{ ...(graphResponse().value[0] as object), start: "2026-10-12T08:00:00" }] }, "no start or end"],
     [NAME, { value: [{ ...(graphResponse().value[0] as object), sensitivity: "secret" }] }, "sensitivity"],
@@ -60,6 +59,16 @@ describe("readGraphCalendar", () => {
     const read = readGraphCalendar(value, "PRINCIPAL-A", name);
     expect(read.ok).toBe(false);
     expect(!read.ok && read.reason).toContain(reason);
+  });
+
+  test("one event it can't read is left as it was, and the rest is used", () => {
+    const raw = graphResponse();
+    const [bad, ...good] = raw.value as Record<string, unknown>[];
+    const read = readGraphCalendar({ ...raw, value: [{ ...bad, sensitivity: "secret" }, ...good] }, "PRINCIPAL-A", NAME);
+    if (!read.ok) throw new Error(read.reason);
+    expect(read.payload.events).toHaveLength(good.length);
+    expect(read.payload.keep).toEqual([bad!.iCalUId]);
+    expect(read.note).toMatch(/^1 meeting was left as it was: an event's sensitivity/);
   });
 });
 
@@ -80,11 +89,14 @@ describe("a diary Outlook sent in pages (OUT-92)", () => {
     expect(parsed.events.every((e) => e.start < end)).toBe(true);
   });
 
-  test("a first page out of date order is refused and asks for $orderby", () => {
+  test("a first page the app can't place is used whole, marks nothing gone, and asks for the fix", () => {
     const value = byStart(graphResponse().value).reverse();
     const read = readGraphCalendar({ value, "@odata.nextLink": NEXT }, "PRINCIPAL-A", NAME);
-    expect(!read.ok && read.reason).toContain("not in date order");
-    expect(!read.ok && read.reason).toContain("$orderby=start/dateTime");
+    if (!read.ok) throw new Error(read.reason);
+    expect([read.payload.events.length, read.payload.keep]).toEqual([value.length, "all"]);
+    expect(read.note).toMatch(/not in date order.*\$orderby=start\/dateTime.*nothing is marked gone/);
+    const empty = readGraphCalendar({ value: [], "@odata.nextLink": NEXT }, "PRINCIPAL-A", NAME);
+    expect(empty.ok && [empty.payload.keep, empty.note]).toEqual(["all", expect.stringContaining("too few to cover a whole day")]);
   });
 
   test("a file with no next page uses the whole window and has no note", () => {
@@ -171,9 +183,20 @@ describe("a file of Graph's /events list, not calendarView", () => {
     expect(events.filter((e) => e.kind === "occurrence")).toHaveLength(10);
   });
 
-  test("is refused when Outlook sent it in pages, or a series has no recurrence, saying what to change", () => {
+  test("sent in pages, it updates what is there, marks nothing gone, and says what to change", () => {
     const paged = readGraphCalendar(list({ "@odata.nextLink": "https://graph.microsoft.com/next" }), "PRINCIPAL-A", NAME, "Europe/London");
-    expect(paged.ok || paged.reason).toMatch(/events list in pages.*\$filter/);
+    if (!paged.ok) throw new Error(paged.reason);
+    expect(paged.payload.keep).toBe("all");
+    expect(paged.payload.events.length).toBeGreaterThan(0);
+    expect(paged.note).toMatch(/events list in pages.*nothing was marked gone.*pieces A to E/);
+  });
+
+  test("a series it can't read is left as it was; when it is all there is, the file is refused with what to change", () => {
+    const some = readGraphCalendar(list({ value: [{ ...master, recurrence: undefined }, single("budget", "2026-11-04T10:00:00.0000000", "2026-11-04T11:00:00.0000000")] }), "PRINCIPAL-A", NAME, "Europe/London");
+    if (!some.ok) throw new Error(some.reason);
+    expect(some.payload.events.map((e) => e.subject)).toEqual(["budget"]);
+    expect(some.payload.keep).toEqual([SERIES]);
+    expect(some.note).toMatch(/^1 recurring series was left as it was: .*Add recurrence to the \$select/);
     const bare = readGraphCalendar({ ...list(), value: [{ ...master, recurrence: undefined }] }, "PRINCIPAL-A", NAME, "Europe/London");
     expect(bare.ok || bare.reason).toMatch(/Add recurrence to the \$select/);
   });

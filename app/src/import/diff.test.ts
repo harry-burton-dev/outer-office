@@ -72,6 +72,12 @@ describe("diffImport", () => {
     expect(diffImport([stored({ sourceModified: "" })], parsed([event({ subject: "New" })])).changed).toHaveLength(1);
   });
 
+  test("a stored event the file can't speak for (keep) is not marked gone", () => {
+    const both = [stored(), stored({ uid: "u2" })];
+    expect(diffImport(both, parsed([], { keep: ["u2"] })).gone.map((e) => e.uid)).toEqual(["u1"]);
+    expect(diffImport(both, parsed([], { keep: "all" })).gone).toEqual([]);
+  });
+
   test("a stored gone event that is back in the file is returned, not changed", () => {
     const diff = diffImport([stored({ gone: true })], parsed([event()]));
     expect(diff.returned).toEqual([{ before: stored({ gone: true }), after: event(), fields: [], moved: false }]);

@@ -14,6 +14,6 @@ test("a removed principal's folder is not applied, even though its code still ma
     events: [], timeZone: "Europe/London", privatePolicy: "mask", now: "2026-11-23T21:05:00Z",
     run: () => { runs += 1; return { ok: true }; },
   };
-  expect(applyDiaryUpdate(update, ctx)).toMatchObject({ kind: "refused" });
+  expect(applyDiaryUpdate(update, ctx)).toMatchObject({ kind: "refused", reason: expect.stringContaining("Add a principal with that code on the admin page, or rename the folder automate/inbox/diary-sync/PRINCIPAL-A") });
   expect(runs).toBe(0);
 });

@@ -133,26 +133,43 @@ export function readGraphCalendar(
   const generatedAt = stampOf(fileName);
   if (!generatedAt) return { ok: false, reason: `its name "${fileName}" is not the time the flow ran, as yyyyMMddTHHmmssZ.json` };
   if (isObject(value) && isObject(value.error)) return { ok: false, reason: `it holds an error from Outlook: ${String(value.error.message ?? value.error.code ?? "no message").replace(/\.$/, "")}` };
-  if (!isObject(value) || !Array.isArray(value.value)) return { ok: false, reason: "it is not the response of a calendarView request" };
+  if (!isObject(value) || !Array.isArray(value.value)) {
+    return { ok: false, reason: "it is not a list of Outlook events. Check that Create file's content is the Body of Send an HTTP request (set-up guide, step 5)" };
+  }
+  // An event the app can't read is left as it was; only when none can be read is the flow's URL wrong.
   const events: DiaryEvent[] = [];
+  const unread: string[] = [];
+  const keep: string[] = [];
   for (const raw of value.value) {
     const event = toDiaryEvent(raw);
-    if (typeof event === "string") return { ok: false, reason: event };
-    events.push(event);
+    if (typeof event !== "string") { events.push(event); continue; }
+    unread.push(event);
+    if (isObject(raw) && isText(raw.iCalUId)) keep.push(raw.iCalUId);
   }
+  if (events.length === 0 && unread.length > 0) return { ok: false, reason: unread[0]! };
+  const notes = unread.length === 0 ? [] : [`${leftAsTheyWere(unread.length)}: ${unread[0]}`];
   const window = windowOf(generatedAt);
-  if (isEventsList(value, events)) return fromEventsList(value, events, principal, generatedAt, window, officeZone);
+  const done = (payload: DiaryPayload, more: readonly string[] = []) => {
+    const all = [...notes, ...more];
+    return { ok: true as const, generatedAt, payload: keep.length > 0 && payload.keep !== "all" ? { ...payload, keep: [...(payload.keep ?? []), ...keep] } : payload, ...(all.length > 0 && { note: all.join(". ") }) };
+  };
+  if (isEventsList(value, events)) {
+    const listed = fromEventsList(value, events, principal, window, officeZone);
+    return "reason" in listed ? { ok: false, reason: listed.reason } : done(listed.payload, listed.notes);
+  }
+  const whole = { principal, ...window, count: events.length, masters: mastersOf(events), events };
   if (value["@odata.nextLink"] !== undefined) {
     // Outlook can split its answer into pages even with $top=999 (OUT-92). The
     // flow saves only the first page, so the app uses the part of the window it covers.
     const cut = firstPageEnd(events, window.windowStart);
-    if (typeof cut !== "string") return { ok: false, reason: cut.reason };
-    const payload = { principal, windowStart: window.windowStart, windowEnd: cut, count: events.length, masters: mastersOf(events), events };
-    const note = `Outlook sent the diary in pages, and the file holds the first ${events.length} events, so only the days before ${cut.slice(0, 10)} were updated`;
-    return { ok: true, generatedAt, payload, note };
+    // When the app can't tell which days the page covers, it updates what is there and marks nothing gone.
+    if (typeof cut !== "string") return done({ ...whole, keep: "all" }, [`${cut.reason}. Until then nothing is marked gone`]);
+    return done({ ...whole, windowEnd: cut }, [`Outlook sent the diary in pages, and the file holds the first ${events.length} events, so only the days before ${cut.slice(0, 10)} were updated`]);
   }
-  return { ok: true, generatedAt, payload: { principal, ...window, count: events.length, masters: mastersOf(events), events } };
+  return done(whole);
 }
+
+const leftAsTheyWere = (n: number): string => (n === 1 ? "1 meeting was left as it was" : `${n} meetings were left as they were`);
 
 /**
  * Where a first page's events stop, as the window's new end: the UTC day
@@ -167,7 +184,7 @@ function firstPageEnd(events: readonly DiaryEvent[], windowStart: string): strin
   if (!ordered) return { reason: `${pages}, not in date order, so the app can't tell which days are missing. Add &$orderby=start/dateTime to the end of the flow's URL` };
   const last = events[events.length - 1];
   const end = last ? Math.floor(Date.parse(`${last.start.slice(0, 19)}Z`) / DAY_MS) * DAY_MS - DAY_MS : NaN;
-  if (Number.isNaN(end) || end <= Date.parse(windowStart)) return { reason: `${pages}, too few to cover a whole day` };
+  if (Number.isNaN(end) || end <= Date.parse(windowStart)) return { reason: `${pages}, too few to cover a whole day. Check that the URL ends with $top=999` };
   return new Date(end).toISOString();
 }
 
@@ -182,13 +199,16 @@ function isEventsList(value: Json, events: readonly DiaryEvent[]): boolean {
  * occurrences in the window are worked out from its recurrence (graph-recurrence.ts).
  */
 function fromEventsList(
-  value: Json, listed: readonly DiaryEvent[], principal: string, generatedAt: string,
+  value: Json, listed: readonly DiaryEvent[], principal: string,
   window: { windowStart: string; windowEnd: string }, officeZone: string,
-): { ok: true; generatedAt: string; payload: DiaryPayload } | { ok: false; reason: string } {
-  if (value["@odata.nextLink"] !== undefined) {
-    return { ok: false, reason: `Outlook sent its events list in pages (${listed.length} events in the first), so some of the diary is missing. Add the $filter in the set-up guide to the flow's URL` };
-  }
-  const raws = value.value as Json[];
+): { payload: DiaryPayload; notes: string[] } | { reason: string } {
+  const notes: string[] = [];
+  const keep: string[] = [];
+  // A paged list may be missing any meeting, so it updates what is there and marks nothing gone.
+  const paged = value["@odata.nextLink"] !== undefined;
+  if (paged) notes.push(`Outlook sent its events list in pages (${listed.length} events in the first), so nothing was marked gone. Rebuild the flow's URL from pieces A to E in the set-up guide`);
+  const raws = (value.value as Json[]).filter((raw) => typeof toDiaryEvent(raw) !== "string");
+  const series: string[] = [];
   const from = Date.parse(window.windowStart);
   const to = Date.parse(window.windowEnd);
   const utc = (time: string) => Date.parse(/(Z|[+-]\d{2}:\d{2})$/i.test(time) ? time : `${time}Z`);
@@ -198,14 +218,23 @@ function fromEventsList(
       if (utc(event.start) < to && Math.max(utc(event.end), utc(event.start) + 1) > from) events.push(event);
       continue;
     }
-    if (!event.id) return { ok: false, reason: "a recurring series has no id. Check the $select in the flow's URL" };
-    const recurrence = readRecurrence(raws[i]?.recurrence);
-    if (typeof recurrence === "string") return { ok: false, reason: recurrence };
+    const recurrence = event.id ? readRecurrence(raws[i]?.recurrence) : "a recurring series has no id. Check the $select in the flow's URL";
+    if (typeof recurrence === "string" || !event.id) {
+      // The series is left as it was: its stored meetings stay, and are not marked gone.
+      series.push(typeof recurrence === "string" ? recurrence : "");
+      keep.push(event.iCalUId);
+      continue;
+    }
     const zone = seriesZone(recurrence, officeZone);
     for (const { start, end } of occurrencesIn(recurrence, { start: event.start, end: event.end, allDay: event.isAllDay }, zone, window.windowStart, window.windowEnd)) {
       events.push({ ...event, type: "occurrence", seriesMasterId: event.id, originalStart: start, start, end, timeZone: "UTC", id: null });
     }
   }
+  const masters = listed.filter((e) => e.type === "seriesMaster").length;
+  // When no series can be read, the flow's URL is wrong, not one series.
+  if (series.length > 0 && series.length === masters && events.length === 0) return { reason: series[0]! };
+  if (series.length > 0) notes.push(`${series.length === 1 ? "1 recurring series was left as it was" : `${series.length} recurring series were left as they were`}: ${series[0]}`);
   events.sort((a, b) => utc(a.start) - utc(b.start));
-  return { ok: true, generatedAt, payload: { principal, ...window, count: events.length, masters: mastersOf(events), events } };
+  const payload: DiaryPayload = { principal, ...window, count: events.length, masters: mastersOf(events), events, ...(paged ? { keep: "all" as const } : keep.length > 0 && { keep }) };
+  return { payload, notes };
 }

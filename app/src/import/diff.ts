@@ -42,7 +42,8 @@ export function diffImport(stored: readonly StoredEvent[], parsed: ParseResult):
     else if (fields.changed.length > 0) changed.push(change(before, after, fields.changed));
     else filled.push(change(before, after, fields.filled));
   }
-  const gone = stored.filter((e) => !e.gone && !fileKeys.has(eventKey(e)) && isInRange(e, parsed.rangeStart, parsed.rangeEnd));
+  const kept = (e: StoredEvent): boolean => parsed.keep === "all" || (parsed.keep ?? []).includes(e.uid);
+  const gone = stored.filter((e) => !e.gone && !fileKeys.has(eventKey(e)) && isInRange(e, parsed.rangeStart, parsed.rangeEnd) && !kept(e));
   const rekeys = findRekeys({ added, gone });
   return {
     rangeStart: parsed.rangeStart, rangeEnd: parsed.rangeEnd, added, changed, filled, gone, returned, ...(rekeys.length > 0 && { rekeys }),

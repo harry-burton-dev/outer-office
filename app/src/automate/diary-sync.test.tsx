@@ -97,17 +97,30 @@ describe("diary sync", () => {
   });
 
   test("a payload the adapter refuses shows why, and nothing is applied", async () => {
-    const raw = graphResponse();
-    const reversed = [...(raw.value as { start: { dateTime: string } }[])].sort((a, b) => b.start.dateTime.localeCompare(a.start.dateTime));
-    const firstPage = { ...raw, value: reversed, "@odata.nextLink": "https://graph.microsoft.com/v1.0/next" };
-    const files = memoryPlainFiles("automate", { [NEWEST]: JSON.stringify(firstPage) });
+    const failed = { error: { code: "ErrorAccessDenied", message: "Access is denied." } };
+    const files = memoryPlainFiles("automate", { [NEWEST]: JSON.stringify(failed) });
     const app = await renderApp({ seed: seed(true), plainFiles: files, children: <AppFrame /> });
     await app.tick();
     fireEvent.click(screen.getByRole("button", { name: "Needs action 1" }));
     fireEvent.click(within(await screen.findByTestId("update")).getByRole("button", { name: "Open" }));
-    expect(screen.getByRole("alert").textContent).toContain("not in date order");
+    expect(screen.getByRole("alert").textContent).toContain("error from Outlook: Access is denied");
     expect(rows(app.device, "events")).toHaveLength(0);
     expect(files.files.has(NEWEST)).toBe(true);
+  });
+
+  test("a later file the app can't place (paged, out of order, half the diary) updates what it holds, marks nothing gone, and says why", async () => {
+    const files = inbox();
+    const app = await renderApp({ seed: seed(true), plainFiles: files, children: <AppFrame /> });
+    await app.tick();
+    const half = graphResponse(payloadOf(MAIN_PAYLOAD_EVENTS.slice(0, 8)));
+    const reversed = [...(half.value as { start: { dateTime: string } }[])].reverse();
+    const PAGED = `${A}/20261019T213000Z.json`;
+    await files.write(PAGED, JSON.stringify({ ...half, value: reversed, "@odata.nextLink": "https://graph.microsoft.com/v1.0/next" }));
+    await app.tick();
+    expect(rows(app.device, "events").filter((e) => e.gone === true)).toHaveLength(0);
+    expect(rows(app.device, "flowRuns").at(-1)).toMatchObject({ outcome: "unchanged", reason: expect.stringMatching(/not in date order.*nothing is marked gone/) });
+    await app.tick();
+    expect(files.files.has(PAGED)).toBe(false);
   });
 
   test("a run that would mark most events gone is held back", async () => {

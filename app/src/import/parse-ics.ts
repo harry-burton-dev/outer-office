@@ -33,6 +33,8 @@ export interface ParseResult {
   droppedPrivate: number;
   maskedPrivate: number;
   warnings: readonly string[];
+  /** UIDs whose stored events the file can't speak for, so none is marked gone; "all" for a file that may be missing any of the diary. */
+  keep?: "all" | readonly string[];
 }
 
 const emptyResult = (options: ParseOptions, warnings: readonly string[]): ParseResult => ({
