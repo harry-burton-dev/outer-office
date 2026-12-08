@@ -7,6 +7,7 @@ import { useRecord, useRecords } from "@trellis/framework";
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useApp } from "@/app/app-state";
+import { SELECTED } from "@/app/principal-switch";
 import { usePeople } from "@/app/people";
 import { EmptyState, PageHeader } from "@/app/ui";
 import { formatDay, formatTime } from "@/domain/dates";
@@ -43,8 +44,8 @@ export function CalendarScreen() {
   const any = hasAnyEvent(events, principalId);
   const switcher = any ? (
     <ToggleGroup aria-label="View" variant="outline" size="sm" spacing={0} value={[view]} onValueChange={(next: unknown[]) => (next[0] === "diary" || next[0] === "list") && setView(next[0])}>
-      <ToggleGroupItem value="diary">Diary</ToggleGroupItem>
-      <ToggleGroupItem value="list">List</ToggleGroupItem>
+      <ToggleGroupItem value="diary" className={SELECTED}>Diary</ToggleGroupItem>
+      <ToggleGroupItem value="list" className={SELECTED}>List</ToggleGroupItem>
     </ToggleGroup>
   ) : undefined;
   return (

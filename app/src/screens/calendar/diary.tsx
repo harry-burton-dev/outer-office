@@ -19,7 +19,7 @@ import { lensById } from "@/domain/lenses";
 import { TagMenu } from "@/tags/tag-menu";
 import { useRun } from "../tasks/use-run";
 import { DEFAULT_DAY_END, DEFAULT_DAY_START, diaryData, eventIdOf, newId, proposalIdOf, titleOf, type EventFace, type Layer, type Proposal } from "./calendar-data";
-import { CLASH_EDGE, CLASH_LABELS, EventFaceView, type CardShape } from "./event-face";
+import { CLASH_EDGE, CLASH_LABELS, EventFaceView, type CardShape, type TitleLines } from "./event-face";
 import { cardFieldsOf, cardsOn, isComplete, progressOf, valuesOf } from "@/domain/cards";
 import { LayerSwitch } from "./layer-switch";
 import { LensMenu } from "./lens-menu";
@@ -32,7 +32,7 @@ import { clashes, clashesByEvent } from "@/domain/clashes";
 import { daySummary } from "@/domain/day-summary";
 
 /** What fills a meeting: the right-click target over all of it, a lens's fill, a ghost's dashes or the slider's veil. */
-function Entry({ face, shapes, time, timeZone }: { face: EventFace; shapes?: readonly CardShape[]; time?: string; timeZone?: string }) {
+function Entry({ face, shapes, time, timeZone, lines }: { face: EventFace; shapes?: readonly CardShape[]; time?: string; timeZone?: string; lines?: TitleLines }) {
   const cover = face.ghost
     ? { className: "absolute inset-0 rounded-[inherit] border border-dashed border-foreground/40 bg-background/80 [background-image:repeating-linear-gradient(135deg,transparent_0_6px,color-mix(in_srgb,var(--foreground)_5%,transparent)_6px_7px)]" }
     : face.veil
@@ -46,7 +46,7 @@ function Entry({ face, shapes, time, timeZone }: { face: EventFace; shapes?: rea
         <span aria-hidden data-clash={face.clash.severity} title={`${CLASH_LABELS[face.clash.severity]} with ${face.clash.with.join(", ")}`} className={`absolute inset-y-0 right-0 w-1 rounded-r-[inherit] ${CLASH_EDGE[face.clash.severity]}`} />
       )}
       <div className={face.ghost ? "relative min-w-0 text-muted-foreground" : "relative min-w-0"} style={face.veil ? { opacity: 1 - face.veil * 0.8 } : undefined}>
-        <EventFaceView face={face} shapes={shapes} time={time} timeZone={timeZone} />
+        <EventFaceView face={face} shapes={shapes} time={time} timeZone={timeZone} lines={lines} />
       </div>
     </div>
   );
@@ -148,13 +148,16 @@ export function Diary({ principalId }: { principalId: string }) {
     const face = data.faces.get(event.id);
     if (!face) return undefined;
     // Only a meeting tall enough for a second line shows its times.
-    const time = !event.allDay && Date.parse(event.end) - Date.parse(event.start) >= 60 * 60_000 ? timeText : undefined;
+    const minutes = (Date.parse(event.end) - Date.parse(event.start)) / 60_000;
+    const time = !event.allDay && minutes >= 60 ? timeText : undefined;
+    // A title wraps onto as many lines as the meeting's height has room for (an hour is at least 64px).
+    const lines: TitleLines = event.allDay || minutes < 60 ? 1 : minutes < 90 ? 2 : 3;
     const pid = proposalIdOf(event.id);
     if (pid !== undefined) {
       // A proposed new meeting: no tags or panel until it is in Outlook.
       return (
         <ContextMenu>
-          <ContextMenuTrigger render={<div className="min-w-0"><Entry face={face} time={time} /></div>} />
+          <ContextMenuTrigger render={<div className="min-w-0"><Entry face={face} time={time} lines={lines} /></div>} />
           {!isViewer && (
             <ContextMenuContent>
               <ContextMenuItem onClick={() => editNew(pid)}>Change…</ContextMenuItem>
@@ -203,7 +206,7 @@ export function Diary({ principalId }: { principalId: string }) {
       <TagMenu target="event" id={id} own={face.ownTags} onOpen={open} actions={actions}>
         <div className="min-w-0">
           <HoverCard lines={() => hoverLines(face, drawnAt(id, event), events, shapesOf(id), timezone)} focused={cardFor === event.id}>
-            <div className="min-w-0"><Entry face={face} shapes={shapesOf(id)} time={time} timeZone={timezone} /></div>
+            <div className="min-w-0"><Entry face={face} shapes={shapesOf(id)} time={time} timeZone={timezone} lines={lines} /></div>
           </HoverCard>
         </div>
       </TagMenu>

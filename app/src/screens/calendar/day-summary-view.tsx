@@ -36,7 +36,7 @@ export function DaySummaryView({ summary, onClashes }: { summary: DaySummary; on
   if (!hasWarnings(summary)) return null;
   const items = summaryItems(summary);
   return (
-    <ul className="mt-1 flex flex-wrap gap-x-1.5 gap-y-0.5 text-[0.6875rem] tabular-nums normal-case" aria-label="Day summary" data-day-summary="">
+    <ul className="mt-1 flex flex-wrap gap-x-1.5 gap-y-0.5 text-xs tabular-nums normal-case" aria-label="Day summary" data-day-summary="">
       {items.map((item) => {
         const content = (
           <>
@@ -46,7 +46,7 @@ export function DaySummaryView({ summary, onClashes }: { summary: DaySummary; on
           </>
         );
         return (
-          <li key={item.key} title={item.label} className={`flex items-center gap-0.5 [&_svg]:size-3 ${item.tone}`} data-summary={item.key}>
+          <li key={item.key} title={item.label} className={`flex items-center gap-0.5 [&_svg]:size-3.5 ${item.tone}`} data-summary={item.key}>
             {onClashes && CLASH_KEYS.has(item.key) ? (
               <button
                 type="button"

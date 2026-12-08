@@ -204,6 +204,9 @@ function shows(info: { currentStart: Date; currentEnd: Date }, date: string, tim
   return date >= first && date < end;
 }
 
+/** The least height of one hour in the day and week grids, in pixels. */
+const HOUR_MIN_PX = 64;
+
 export function DiaryCalendar({ events, view, date, timeZone, dayStart, dayEnd, onEventClick, onNavigate, onViewChange, renderEvent, toolbarExtra, onMove, canMove, renderDayHeader, clashAt, onFocusEntry }: DiaryCalendarProps) {
   const controller = useCalendarController();
   const byId = useMemo(() => new Map(events.map((event) => [event.id, event])), [events]);
@@ -335,6 +338,10 @@ export function DiaryCalendar({ events, view, date, timeZone, dayStart, dayEnd, 
           height="100%"
           expandRows
           slotDuration="01:00:00"
+          // Legibility: an hour never shrinks below HOUR_MIN_PX (the grid scrolls instead), so a
+          // half-hour meeting has room for its title; meetings at the same time sit side by side.
+          slotMinHeight={HOUR_MIN_PX}
+          slotEventOverlap={false}
           editable={onMove !== undefined}
           eventDurationEditable={false}
           snapDuration={SNAP}

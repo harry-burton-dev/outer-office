@@ -8,7 +8,7 @@ import { useActivePrincipals, type Principal } from "./principals";
 const MAX_SEGMENTS = 4;
 const LABEL = "Principal";
 /** The chosen principal in the theme's primary colours, so it stands out from the rest. */
-const SELECTED = "aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary/90 aria-pressed:hover:text-primary-foreground";
+export const SELECTED = "aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:hover:bg-primary/90 aria-pressed:hover:text-primary-foreground";
 
 interface SwitchProps {
   principals: readonly Principal[];
