@@ -89,7 +89,7 @@ export function EventList({ principalId }: { principalId: string }) {
         <Choice label="Sort" options={SORTS} value={filter.sort} onChange={(sort) => change({ sort })} />
         <span className="text-sm text-muted-foreground">{rows.length} of {all.length}</span>
         <div className="ml-auto flex items-center gap-2">
-          <ToolbarTitle line={line} />
+          {line && <ToolbarTitle line={line} />}
           {switcher}
         </div>
       </div>

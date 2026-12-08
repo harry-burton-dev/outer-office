@@ -90,7 +90,7 @@ const GUIDE_CLASS = [
   "[&_h3]:pt-2 [&_h3]:text-base [&_h3]:font-medium [&_h4]:pt-3 [&_h4]:text-sm [&_h4]:font-medium",
   "[&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6 [&_li]:my-1 [&_li>p]:my-1",
   "[&_a]:underline [&_a]:underline-offset-4 [&_strong]:font-medium",
-  "[&_:not(pre)>code]:rounded [&_:not(pre)>code]:bg-muted [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:text-[0.85em]",
+  "[&_:not(pre)>code]:rounded [&_:not(pre)>code]:bg-muted [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:text-xs",
   "[&_pre]:relative [&_pre]:my-2 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-3 [&_pre]:pr-16 [&_pre]:text-xs",
   "[&_table]:w-full [&_table]:border-collapse [&_th]:border-b [&_th]:p-2 [&_th]:text-left [&_td]:border-b [&_td]:p-2 [&_td]:align-top",
 ].join(" ");

@@ -86,7 +86,7 @@ function ClashDrawer({ more, onOpen }: { more: readonly { id: string; title: str
   return (
     <div className="relative mt-0.5" data-drawer-open={open ? "" : undefined}>
       <button type="button" aria-expanded={open} onPointerDown={stop} onClick={(e) => { stop(e); setOpen(!open); }} data-clash-drawer="" data-no-open=""
-        className="w-fit whitespace-nowrap bg-destructive px-1 text-xs font-medium text-white focus-visible:outline-2 focus-visible:outline-ring">
+        className="w-fit whitespace-nowrap bg-destructive px-1 text-xs font-medium text-destructive-foreground focus-visible:outline-2 focus-visible:outline-ring">
         +{more.length} Clash{more.length === 1 ? "" : "es"}
       </button>
       {open && (

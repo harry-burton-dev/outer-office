@@ -273,7 +273,7 @@ export function DiaryCalendar({ events, view, date, timeZone, dayStart, dayEnd, 
           return (
             <div className="min-w-0" data-drag-copy="">
               {renderEvent(diaryEvent, timeText)}
-              {dragClash && <span className="mt-0.5 inline-block rounded-sm bg-destructive px-1 text-xs text-white" data-drag-clash="">{dragClash}</span>}
+              {dragClash && <span className="mt-0.5 inline-block rounded-sm bg-destructive px-1 text-xs text-destructive-foreground" data-drag-clash="">{dragClash}</span>}
             </div>
           );
         }

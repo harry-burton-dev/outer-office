@@ -72,7 +72,7 @@ export function Timeline({ principalId, overview = false }: { principalId: strin
       {under.length > 0 && (
         <button type="button" aria-expanded={opened.has(e.id)} data-clash-drawer=""
           onClick={() => setOpened((s) => { const next = new Set(s); if (!next.delete(e.id)) next.add(e.id); return next; })}
-          className="absolute top-1 z-10 h-5 whitespace-nowrap bg-destructive px-1 text-xs font-medium text-white outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="absolute top-1 z-10 h-5 whitespace-nowrap bg-destructive px-1 text-xs font-medium text-destructive-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
           style={{ left: `calc(${left}% + ${labelPx(title)}px)` }}>
           {opened.has(e.id) ? "Hide clashes" : `+${under.length} Clash${under.length === 1 ? "" : "es"}`}
         </button>
@@ -120,7 +120,7 @@ export function Timeline({ principalId, overview = false }: { principalId: strin
                   {/* Outside the office day is shaded, so where a day runs early or late shows at a glance. */}
                   <div aria-hidden className="absolute inset-y-0 left-0 bg-foreground/5" style={{ width: `${open}%` }} />
                   <div aria-hidden className="absolute inset-y-0 right-0 bg-foreground/5" style={{ width: `${100 - close}%` }} />
-                  {hours.map((h) => <div key={h} aria-hidden className="absolute inset-y-0 border-l border-black/[0.04] dark:border-white/[0.03]" style={{ left: `${((h - span.from) / (span.to - span.from)) * 100}%` }} />)}
+                  {hours.map((h) => <div key={h} aria-hidden className="absolute inset-y-0 border-l border-grid-fade" style={{ left: `${((h - span.from) / (span.to - span.from)) * 100}%` }} />)}
                   {rows.map((row, i) => (
                     <div key={i} className="absolute inset-x-0" style={{ top: tops[i], height: rowPx[i] }}>
                       {row.map((e) => bar(e, day))}

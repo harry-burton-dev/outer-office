@@ -56,6 +56,7 @@
     --color-event-firm-time: var(--event-firm-time);
     --color-event-routine: var(--event-routine);
     --color-event-routine-text: var(--event-routine-text);
+    --color-event-routine-border: var(--event-routine-border);
     --color-event-clash: var(--event-clash);
     --color-event-clash-edge: var(--event-clash-edge);
     --color-event-clash-title: var(--event-clash-title);
@@ -63,6 +64,8 @@
     --color-event-linked-edge: var(--event-linked-edge);
     --color-warning: var(--warning);
     --color-info: var(--info);
+    --color-grid-fade: var(--grid-fade);
+    --color-destructive-foreground: var(--destructive-foreground);
     --radius-sm: calc(var(--radius) * 0.6);
     --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
@@ -119,6 +122,7 @@
     --event-firm-time: oklch(44.6% 0.043 257.281); /* slate-600 */
     --event-routine: #F1F3F5;
     --event-routine-text: #57606A;
+    --event-routine-border: rgba(0, 0, 0, 0.06);
     --event-clash: rgba(207, 34, 46, 0.08);
     --event-clash-edge: #CF222E;
     --event-clash-hatch: rgba(248, 81, 73, 0.22);
@@ -131,6 +135,8 @@
     --info: oklch(58.8% 0.158 241.966); /* sky-600 */
     /* Sub-hour slot lines, faded to near-invisible. */
     --grid-fade: rgba(0, 0, 0, 0.04);
+    /* Text on a solid destructive fill, in both modes. */
+    --destructive-foreground: #fff;
 }
 .dark {
     --event-firm: #2B3544;
@@ -140,6 +146,7 @@
     --event-firm-time: #7DD3FC;
     --event-routine: #1C1F24;
     --event-routine-text: #7D8590;
+    --event-routine-border: rgba(255, 255, 255, 0.06);
     --event-clash: #2A1A1D;
     --event-clash-edge: rgba(248, 81, 73, 0.8);
     --event-clash-title: #F8FAFC;

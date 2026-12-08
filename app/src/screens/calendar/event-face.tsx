@@ -26,7 +26,7 @@ const HATCH = "[background-image:repeating-linear-gradient(135deg,transparent_0_
 /** The surface drawn over the meeting's block, from the event tokens in index.css. */
 export const TONE_FILL: Record<Tone, string> = {
   clash: `border border-event-clash-edge bg-event-clash ${HATCH}`,
-  routine: "border border-black/[0.06] dark:border-white/[0.06] bg-event-routine",
+  routine: "border border-event-routine-border bg-event-routine",
   firm: "border border-event-firm-border border-t-2 border-t-event-firm-edge bg-event-firm",
 };
 /** The surface drawn over a meeting's block in a colour scheme: an Overview anchor dashed, otherwise Rack Focus by tone, Default by its first tag's colour. */
