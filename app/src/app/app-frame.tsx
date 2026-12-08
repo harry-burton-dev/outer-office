@@ -22,9 +22,9 @@ export function AppFrame() {
           <div className="px-3 pt-3 empty:hidden print:hidden">
             <ConflictPrompt />
           </div>
-          <div className="min-h-0 flex-1 overflow-auto p-3 print:overflow-visible print:p-0">
+          <main className="min-h-0 flex-1 overflow-auto p-3 print:overflow-visible print:p-0">
             <ScreenContent />
-          </div>
+          </main>
         </div>
         <PanelHost />
         <QuickAddHost />
