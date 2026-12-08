@@ -35,11 +35,13 @@ export function useWeek(principalId: string, lensId: string | null = null, overv
   const overlays = useRecords("overlays");
   const tags = useRecords("tags");
   const [date, setDate] = useState(today);
-  const days = weekDays(date);
+  const days = useMemo(() => weekDays(date), [date]);
+  // Only a lens reads the clock, so without one the minute tick leaves the week alone.
+  const lensNow = lensId ? now : null;
   const data = useMemo(() => {
     const lens = lensById(lensId);
-    return diaryData(events, overlays, principalId, tags, lens ? { lens, now: new Date(now) } : undefined, { layer: "live", proposals: [] }, timezone, overview);
-  }, [events, overlays, principalId, tags, lensId, now, timezone, overview]);
+    return diaryData(events, overlays, principalId, tags, lens && lensNow !== null ? { lens, now: new Date(lensNow) } : undefined, { layer: "live", proposals: [] }, timezone, overview);
+  }, [events, overlays, principalId, tags, lensId, lensNow, timezone, overview]);
   const entries = useMemo(
     () => data.events.map((e) => ({ ...e, clash: data.faces.get(e.id)?.clash !== undefined })),
     [data],

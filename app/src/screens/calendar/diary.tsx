@@ -172,11 +172,13 @@ export function Diary({ principalId, overview = false }: { principalId: string; 
   const [cardFor, setCardFor] = useState<string | undefined>(undefined);
   const [lastSuggestion, setLastSuggestion] = useState<{ title: string; start: string } | null>(null);
 
+  // Only a lens reads the clock, so without one the minute tick leaves the diary alone.
+  const lensNow = lensId ? now : null;
   const data = useMemo(() => {
     const lens = lensById(lensId);
     const suggested = new Set(suggestions.filter((x) => !x._deleted && x.state === "open").map((x) => x.event ?? ""));
-    return diaryData(events, overlays, principalId, tags, lens ? { lens, now: new Date(now) } : undefined, { layer, proposals, liveAlpha, suggested }, timezone, overview);
-  }, [events, overlays, principalId, tags, lensId, now, layer, proposals, liveAlpha, timezone, suggestions, overview]);
+    return diaryData(events, overlays, principalId, tags, lens && lensNow !== null ? { lens, now: new Date(lensNow) } : undefined, { layer, proposals, liveAlpha, suggested }, timezone, overview);
+  }, [events, overlays, principalId, tags, lensId, lensNow, layer, proposals, liveAlpha, timezone, suggestions, overview]);
 
   // Two-lane days: Primary on the left, Holds / Clashes / Fringe on the right (calendar/lanes.ts).
   const dayStart = office?.dayStart || DEFAULT_DAY_START;

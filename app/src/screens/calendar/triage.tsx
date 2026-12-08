@@ -41,12 +41,16 @@ export function Triage({ principalId }: { principalId: string }) {
   const [done, setDone] = useState("");
 
   const liveClashes = useMemo(() => clashes(events.filter((e) => e.principal === principalId), overlays, timezone), [events, overlays, principalId, timezone]);
-  const days = week.days.map((day) => {
-    const items = timedOn(week.entries, day, timezone);
-    const counts = daySummary({ date: day, zone: timezone, principal: principalId, events, overlays, clashes: liveClashes, dayStart: week.dayStart, dayEnd: week.dayEnd }).clashes;
-    return { day, items: stream(items), numbers: telemetry(items, timezone, week.dayStart, week.dayEnd), clashCount: counts.hard + counts.soft + counts.away };
-  });
-  const conflicts = days.flatMap((d) => d.items.flatMap((i) => (i.kind === "conflict" ? [{ day: d.day, conflict: i.conflict }] : [])));
+  // Choosing a conflict or a fix re-renders; the week's streams only change with the data.
+  const { days, conflicts } = useMemo(() => {
+    const days = week.days.map((day) => {
+      const items = timedOn(week.entries, day, timezone);
+      const counts = daySummary({ date: day, zone: timezone, principal: principalId, events, overlays, clashes: liveClashes, dayStart: week.dayStart, dayEnd: week.dayEnd }).clashes;
+      return { day, items: stream(items), numbers: telemetry(items, timezone, week.dayStart, week.dayEnd), clashCount: counts.hard + counts.soft + counts.away };
+    });
+    const conflicts = days.flatMap((d) => d.items.flatMap((i) => (i.kind === "conflict" ? [{ day: d.day, conflict: i.conflict }] : [])));
+    return { days, conflicts };
+  }, [week.days, week.entries, week.dayStart, week.dayEnd, events, overlays, liveClashes, principalId, timezone]);
   const shown = conflicts.find((c) => keyOf(c.conflict) === chosen) ?? conflicts[0];
 
   const byId = new Map(week.entries.map((e) => [e.id, e]));
