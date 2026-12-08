@@ -130,10 +130,8 @@ export function EventCalendarViews({
 
 blockEventClass={(info) => cn(
   // A quiet surface lightly tinted by its colour; the colour itself is the bar the diary draws.
-  'group relative overflow-hidden print:bg-white bg-[color-mix(in_oklab,var(--fc-event-color)_14%,var(--background))]',
-  // On dark, colour mixed into black turns muddy (amber goes brown), so the fill stays grey and the bar carries it.
-  // Lifted two steps above the page (#212121) with an edge, so a meeting reads as a card, not a shadow.
-  'dark:bg-[color-mix(in_oklab,var(--fc-event-color)_8%,var(--cg-ui))] dark:shadow-[inset_0_0_0_1px_var(--cg-ui-3)]',
+  // The page colour underneath: the diary lays its tone (firm, hold, clash) over it, and the tag colour is the bar.
+  'group relative overflow-hidden print:bg-white bg-background',
   'motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-300',
   'motion-safe:transition-[background-color,box-shadow] motion-safe:duration-150',
   info.isInteractive && 'hover:bg-[color-mix(in_oklab,var(--fc-event-color)_22%,var(--background))] dark:hover:bg-[color-mix(in_oklab,var(--fc-event-color)_10%,var(--accent))] hover:shadow-sm hover:z-10',

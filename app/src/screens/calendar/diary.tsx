@@ -1,9 +1,11 @@
 // The diary itself: the calendar with its lens, layers and right-click menu.
 // Live is the diary as Outlook has it; up is Proposed (moves and new meetings
 // not yet in Outlook), down is the graveyard (gone from Outlook, or archived).
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRecords } from "@trellis/framework";
 import { PlusIcon } from "lucide-react";
+import { lanes } from "@/calendar/lanes";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DiaryCalendar, viewRange, type DiaryEvent, type DiaryView } from "@/calendar/diary-calendar";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
@@ -19,7 +21,7 @@ import { lensById } from "@/domain/lenses";
 import { TagMenu } from "@/tags/tag-menu";
 import { useRun } from "../tasks/use-run";
 import { DEFAULT_DAY_END, DEFAULT_DAY_START, diaryData, eventIdOf, newId, proposalIdOf, titleOf, type EventFace, type Layer, type Proposal } from "./calendar-data";
-import { CLASH_EDGE, CLASH_LABELS, EventFaceView, type CardShape, type TitleLines } from "./event-face";
+import { CLASH_EDGE, CLASH_LABELS, EventFaceView, TONE_FILL, toneOf, type CardShape, type TitleLines } from "./event-face";
 import { cardFieldsOf, cardsOn, isComplete, progressOf, valuesOf } from "@/domain/cards";
 import { LayerSwitch } from "./layer-switch";
 import { LensMenu } from "./lens-menu";
@@ -32,12 +34,14 @@ import { clashes, clashesByEvent } from "@/domain/clashes";
 import { daySummary } from "@/domain/day-summary";
 
 /** What fills a meeting: the right-click target over all of it, a lens's fill, a ghost's dashes or the slider's veil. */
-function Entry({ face, shapes, time, timeZone, lines }: { face: EventFace; shapes?: readonly CardShape[]; time?: string; timeZone?: string; lines?: TitleLines }) {
+function Entry({ face, shapes, time, timeZone, lines, more }: { face: EventFace; shapes?: readonly CardShape[]; time?: string; timeZone?: string; lines?: TitleLines; more?: ReactNode }) {
   const cover = face.ghost
     ? { className: "absolute inset-0 rounded-[inherit] border border-dashed border-foreground/40 bg-background/80 [background-image:repeating-linear-gradient(135deg,transparent_0_6px,color-mix(in_srgb,var(--foreground)_5%,transparent)_6px_7px)]" }
     : face.veil
       ? { className: "absolute inset-0", style: { background: `color-mix(in srgb, var(--background) ${Math.round(face.veil * 100)}%, transparent)` } }
-      : { className: "absolute inset-0", style: face.lensFill ? { background: face.lensFill } : undefined };
+      : face.lensFill
+        ? { className: "absolute inset-0", style: { background: face.lensFill } }
+        : { className: `absolute inset-0 ${TONE_FILL[toneOf(face)]}` };
   return (
     <div className="min-w-0 pl-2" data-ghost={face.ghost ? "" : undefined}>
       <span aria-hidden {...cover} />
@@ -47,8 +51,27 @@ function Entry({ face, shapes, time, timeZone, lines }: { face: EventFace; shape
       )}
       <div className={face.ghost ? "relative min-w-0 text-muted-foreground" : "relative min-w-0"} style={face.veil ? { opacity: 1 - face.veil * 0.8 } : undefined}>
         <EventFaceView face={face} shapes={shapes} time={time} timeZone={timeZone} lines={lines} />
+        {more}
       </div>
     </div>
+  );
+}
+
+/** A side-lane entry's "+N more": the meetings collapsed under it, each opening its own panel. */
+function MoreMenu({ more, onOpen }: { more: readonly { id: string; title: string }[]; onOpen(id: string): void }) {
+  if (more.length === 0) return null;
+  const stop = (e: { stopPropagation(): void }) => e.stopPropagation();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={<button type="button" className="relative mt-0.5 w-fit whitespace-nowrap border border-foreground/30 bg-background px-1 text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring" onClick={stop} onPointerDown={stop} data-more="" />}
+      >
+        +{more.length} more
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        {more.map((m) => <DropdownMenuItem key={m.id} onClick={() => onOpen(m.id)}>{m.title}</DropdownMenuItem>)}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -124,6 +147,27 @@ export function Diary({ principalId }: { principalId: string }) {
     return diaryData(events, overlays, principalId, tags, lens ? { lens, now: new Date(now) } : undefined, { layer, proposals, liveAlpha, suggested }, timezone);
   }, [events, overlays, principalId, tags, lensId, now, layer, proposals, liveAlpha, timezone, suggestions]);
 
+  // Two-lane days: Primary on the left, Holds / Clashes / Fringe on the right (calendar/lanes.ts).
+  const dayStart = office?.dayStart || DEFAULT_DAY_START;
+  const dayEnd = office?.dayEnd || DEFAULT_DAY_END;
+  const laneOf = useMemo(
+    () => lanes(data.events.map((e) => ({ id: e.id, start: e.start, end: e.end, allDay: e.allDay, hold: data.faces.get(e.id)?.hold === true })), timezone, dayStart, dayEnd),
+    [data, timezone, dayStart, dayEnd],
+  );
+  const shownEvents = useMemo(
+    () => data.events.flatMap((e) => {
+      const lane = laneOf.get(e.id);
+      if (lane?.lane === "hidden") return [];
+      return [lane ? { ...e, lane: lane.lane } : e];
+    }),
+    [data, laneOf],
+  );
+  /** The entries collapsed into a side-lane entry's "+N more", as id and title. */
+  const moreOf = (entryId: string): { id: string; title: string }[] => {
+    const lane = laneOf.get(entryId);
+    return lane?.lane === "side" ? lane.more.map((id) => ({ id, title: data.faces.get(id)?.title ?? "Meeting" })) : [];
+  };
+
   // The day summary reads the live diary, whichever layer is shown (5.4).
   const liveClashes = useMemo(() => clashes(events.filter((e) => e.principal === principalId), overlays, timezone), [events, overlays, principalId, timezone]);
   const renderDayHeader = (day: string) => (
@@ -150,8 +194,8 @@ export function Diary({ principalId }: { principalId: string }) {
     // Only a meeting tall enough for a second line shows its times.
     const minutes = (Date.parse(event.end) - Date.parse(event.start)) / 60_000;
     const time = !event.allDay && minutes >= 60 ? timeText : undefined;
-    // A title wraps onto as many lines as the meeting's height has room for (an hour is at least 64px).
-    const lines: TitleLines = event.allDay || minutes < 60 ? 1 : minutes < 90 ? 2 : 3;
+    // A title wraps onto as many lines as the meeting's height has room for (an hour is at least 80px).
+    const lines: TitleLines = event.allDay || minutes < 30 ? 1 : minutes < 90 ? 2 : 3;
     const pid = proposalIdOf(event.id);
     if (pid !== undefined) {
       // A proposed new meeting: no tags or panel until it is in Outlook.
@@ -206,7 +250,7 @@ export function Diary({ principalId }: { principalId: string }) {
       <TagMenu target="event" id={id} own={face.ownTags} onOpen={open} actions={actions}>
         <div className="min-w-0">
           <HoverCard lines={() => hoverLines(face, drawnAt(id, event), events, shapesOf(id), timezone)} focused={cardFor === event.id}>
-            <div className="min-w-0"><Entry face={face} shapes={shapesOf(id)} time={time} timeZone={timezone} lines={lines} /></div>
+            <div className="min-w-0"><Entry face={face} shapes={shapesOf(id)} time={time} timeZone={timezone} lines={lines} more={<MoreMenu more={moreOf(event.id)} onOpen={onEventClick} />} /></div>
           </HoverCard>
         </div>
       </TagMenu>
@@ -358,7 +402,7 @@ export function Diary({ principalId }: { principalId: string }) {
   return (
     <>
       <DiaryCalendar
-        events={onlyClashes ? data.events.filter((e) => data.faces.get(e.id)?.clash) : data.events}
+        events={onlyClashes ? shownEvents.filter((e) => data.faces.get(e.id)?.clash) : shownEvents}
         view={view}
         date={date}
         timeZone={timezone}

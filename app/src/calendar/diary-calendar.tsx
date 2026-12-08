@@ -23,6 +23,8 @@ export interface DiaryEvent {
   allDay: boolean;
   /** The event's colour, from its first tag. */
   colour?: string;
+  /** Its lane on a day that splits (see lanes.ts); left out keeps the full width. */
+  lane?: "primary" | "side";
 }
 
 export type DiaryView = "day" | "week";
@@ -158,9 +160,10 @@ export function diaryWindow(events: readonly DiaryEvent[], view: DiaryView, date
 }
 
 /** Timed events keep their UTC instants (FullCalendar shifts them into the zone); all-day events become the zone's calendar days. */
-function toInput({ id, title, start, end, allDay, colour }: DiaryEvent, timeZone: string, movable: boolean): EventInput {
+function toInput({ id, title, start, end, allDay, colour, lane }: DiaryEvent, timeZone: string, movable: boolean): EventInput {
   const look = colour ? { color: colour, textColor: "var(--foreground)" } : {};
-  if (!allDay) return { id, title, start, end, allDay, startEditable: movable, durationEditable: false, ...look };
+  // The lane class pins the event to its side of the day (index.css), over FullCalendar's own placement.
+  if (!allDay) return { id, title, start, end, allDay, startEditable: movable, durationEditable: false, ...look, ...(lane && { className: `oo-lane-${lane}` }) };
   return { id, title, start: dayIn(new Date(start), timeZone), end: dayIn(new Date(end), timeZone), allDay, editable: false, ...look };
 }
 
@@ -205,7 +208,7 @@ function shows(info: { currentStart: Date; currentEnd: Date }, date: string, tim
 }
 
 /** The least height of one hour in the day and week grids, in pixels. */
-const HOUR_MIN_PX = 64;
+const HOUR_MIN_PX = 80;
 
 export function DiaryCalendar({ events, view, date, timeZone, dayStart, dayEnd, onEventClick, onNavigate, onViewChange, renderEvent, toolbarExtra, onMove, canMove, renderDayHeader, clashAt, onFocusEntry }: DiaryCalendarProps) {
   const controller = useCalendarController();

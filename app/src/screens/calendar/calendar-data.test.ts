@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { Event, Overlay } from "@/domain/selectors";
 import { LENS_COLOUR, lensFill, type Lens } from "@/domain/lenses";
 import { diaryData, latestImport, marksFor, type ImportRow } from "./calendar-data";
+import { toneOf } from "./event-face";
 
 const event = (over: Partial<Event> = {}): Event =>
   ({ id: "e1", _deleted: false, principal: "p1", start: "2026-11-24T14:00:00Z", end: "2026-11-24T15:00:00Z", subject: "Meeting", ...over }) as Event;
@@ -67,6 +68,16 @@ describe("clashes, quiet, priority and links on the diary (OUT-84)", () => {
     expect(data.faces.get("a")?.clash).toEqual({ severity: "hard", with: ["b"] });
     expect(data.faces.get("b")?.clash).toEqual({ severity: "hard", with: ["a", "c"] });
     expect(data.faces.get("c")?.clash).toEqual({ severity: "soft", with: ["b"] });
+  });
+
+  test("a tentative meeting or one titled Hold is a hold, and takes the hold tone; a hard clash outranks it", () => {
+    const data = diaryData([
+      busy("Hold: sector call", "13:00", "14:00"), busy("maybe", "15:00", "16:00", { showAs: "tentative" }), busy("firm", "17:00", "18:00"),
+      busy("Hold: x", "09:00", "10:00"), busy("y", "09:30", "10:30"),
+    ], [], "p1");
+    const tone = (id: string) => toneOf(data.faces.get(id)!);
+    expect([tone("Hold: sector call"), tone("maybe"), tone("firm")]).toEqual(["hold", "hold", "firm"]);
+    expect(tone("Hold: x")).toBe("clash");
   });
 
   test("an engagement with an open suggestion is marked Suggested, first after its layer mark (D15)", () => {
