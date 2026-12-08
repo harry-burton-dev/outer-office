@@ -70,13 +70,14 @@ describe("clashes, quiet, priority and links on the diary (OUT-84)", () => {
     expect(data.faces.get("c")?.clash).toEqual({ severity: "soft", with: ["b"] });
   });
 
-  test("a tentative meeting or one titled Hold is a hold, and takes the hold tone; a hard clash outranks it", () => {
+  test("holds, private blocks and reading or prep time are routine and recede; a hard clash outranks them (rack focus)", () => {
     const data = diaryData([
       busy("Hold: sector call", "13:00", "14:00"), busy("maybe", "15:00", "16:00", { showAs: "tentative" }), busy("firm", "17:00", "18:00"),
       busy("Hold: x", "09:00", "10:00"), busy("y", "09:30", "10:30"),
+      busy("Reading time", "07:00", "07:30"), busy("secret", "19:00", "19:30", { masked: true }),
     ], [], "p1");
     const tone = (id: string) => toneOf(data.faces.get(id)!);
-    expect([tone("Hold: sector call"), tone("maybe"), tone("firm")]).toEqual(["hold", "hold", "firm"]);
+    expect([tone("Hold: sector call"), tone("maybe"), tone("firm"), tone("Reading time"), tone("secret")]).toEqual(["routine", "routine", "firm", "routine", "routine"]);
     expect(tone("Hold: x")).toBe("clash");
   });
 

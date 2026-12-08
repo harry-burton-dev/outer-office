@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
-import { isHoldTitle, lanes, splitDays, type LaneEntry } from "./lanes";
+import { collisions, isHoldTitle, lanes, splitDays, type LaneEntry } from "./lanes";
 
 const at = (day: number, clock: string) => `2026-12-${String(day).padStart(2, "0")}T${clock}:00.000Z`;
 const entry = (id: string, day: number, from: string, to: string, over: Partial<LaneEntry> = {}): LaneEntry =>
@@ -80,5 +80,23 @@ describe("isHoldTitle", () => {
   test("a title starting with the word Hold", () => {
     expect(["Hold: sector call", "HOLD - budget", "hold"].map(isHoldTitle)).toEqual([true, true, true]);
     expect(["Holdings review", "Threshold talk", "On hold"].map(isHoldTitle)).toEqual([false, false, false]);
+  });
+});
+
+describe("collisions", () => {
+  test("three meetings in the same half hour: the first confirmed one stays, the rest collapse into its +2 Clashes", () => {
+    const { more, under } = collisions(WEDNESDAY);
+    expect(more.get("board")).toEqual(["roundtable", "investor"]);
+    expect(under.get("investor")).toBe("board");
+    expect(more.size).toBe(1);
+  });
+
+  test("a hold never stays over a confirmed meeting", () => {
+    const { more } = collisions([entry("h", 11, "09:00", "10:00", { hold: true }), entry("x", 11, "09:10", "10:00"), entry("y", 11, "09:20", "10:00")]);
+    expect(more.get("x")).toEqual(["h", "y"]);
+  });
+
+  test("two meetings at once do not collapse", () => {
+    expect(collisions([entry("a", 11, "09:00", "10:00"), entry("b", 11, "09:00", "10:00")]).more.size).toBe(0);
   });
 });

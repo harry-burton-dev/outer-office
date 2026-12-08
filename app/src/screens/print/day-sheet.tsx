@@ -65,6 +65,12 @@ function Entry({ entry, zone }: { entry: SheetEntry; zone: string }) {
             </ol>
           </section>
         )}
+        {entry.clashes && entry.clashes.length > 0 && (
+          <p className="text-sm" data-sheet-clashes="">
+            <span className="font-medium text-destructive">{`+${entry.clashes.length} clash${entry.clashes.length === 1 ? "" : "es"}: `}</span>
+            {entry.clashes.map((c) => `${c.title} ${timeText(c, zone)}`).join(", ")}
+          </p>
+        )}
         {entry.tasks.length > 0 && (
           <section aria-label="Follow-ups" className="flex flex-col gap-1">
             <h4 className="text-sm font-medium">Follow-ups</h4>

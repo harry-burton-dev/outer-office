@@ -153,3 +153,11 @@
   content: ""; position: absolute; inset-block: 0; inset-inline-start: 65%;
   border-inline-start: 1px dashed color-mix(in oklab, var(--foreground) 18%, transparent);
 }
+
+/* The Overview's "+N Clashes" drawer opens inside its block and may spill below it. */
+.group.overflow-hidden:has([data-drawer-open]) { overflow: visible !important; }
+:has(> .group.overflow-hidden [data-drawer-open]) { z-index: 40 !important; }
+
+/* Rack focus grid (OUT-85): sub-hour slot lines fade to near-invisible. */
+[data-diary-calendar] .border-dotted { border-color: rgba(0, 0, 0, 0.04) !important; }
+.dark [data-diary-calendar] .border-dotted { border-color: rgba(255, 255, 255, 0.03) !important; }

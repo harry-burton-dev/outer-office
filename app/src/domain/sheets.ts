@@ -6,7 +6,8 @@ import { dateIn, addDays } from "./dates";
 import { cardFieldsOf, cardsOn, optionsOf, progressOf, valuesOf, type Card, type Template, type TemplateField } from "./cards";
 import { eventsForPrincipal, byOrder, type Event, type Overlay, type Task } from "./selectors";
 import { eventTags, type Tag } from "./tags";
-import { isInside } from "./clashes";
+import { collisions, isHoldTitle } from "@/calendar/lanes";
+import { isInside, overviewParents } from "./clashes";
 
 export const PRIVATE_TITLE = "Private, busy";
 
@@ -48,6 +49,8 @@ export interface SheetEntry {
   tasks: SheetTask[];
   /** The engagements linked under it and sitting inside it, by start: its run of show (OUT-84). */
   children: SheetEntry[];
+  /** In the Overview: the meetings collapsed into this one's "+N clashes", by start. */
+  clashes?: SheetEntry[];
 }
 
 export interface SheetDay {
@@ -69,6 +72,8 @@ export interface SheetInput {
   tasks: readonly Task[];
   tags: readonly Tag[];
   nameOf(userId: string): string;
+  /** The Overview (OUT-85): anchors hold the meetings inside them, and three or more in a half hour collapse into one with "+N clashes". */
+  overview?: boolean;
 }
 
 /** Whether the event is on the date: a timed event on its start date, an all-day one on each day it covers. */
@@ -138,14 +143,21 @@ export function sheetDays(input: SheetInput): SheetDay[] {
     const date = addDays(input.from, i);
     const on = shown.filter((e) => isOn(e, date, input.zone)).sort((a, b) => Number(b.allDay === true) - Number(a.allDay === true));
     const onIds = new Set(on.map((e) => e.id));
+    const auto = input.overview ? overviewParents(on, input.overlays, input.zone) : undefined;
     const parentOf = (e: Event) => {
-      const parent = on.find((p) => p.id === overlayOf.get(e.id)?.parent);
+      const parent = on.find((p) => p.id === (auto ? auto.get(e.id) : overlayOf.get(e.id)?.parent));
       return parent && onIds.has(parent.id) && isInside(e, parent) ? parent.id : "";
     };
     const nested = new Set(on.filter((e) => parentOf(e) !== "").map((e) => e.id));
-    const entries = on.filter((e) => !nested.has(e.id)).map((e) => ({
+    const top = on.filter((e) => !nested.has(e.id));
+    const hold = (e: Event) => e.showAs === "tentative" || overlayOf.get(e.id)?.held === true || (e.masked !== true && isHoldTitle(e.subject ?? ""));
+    const crowded = input.overview
+      ? collisions(top.map((e) => ({ id: e.id, start: e.start ?? "", end: e.end ?? "", allDay: e.allDay === true, hold: hold(e) })))
+      : undefined;
+    const entries = top.filter((e) => !crowded?.under.has(e.id)).map((e) => ({
       ...entryOf(e, input, overlayOf.get(e.id)),
       children: on.filter((c) => parentOf(c) === e.id).map((c) => entryOf(c, input, overlayOf.get(c.id))),
+      ...(crowded?.more.has(e.id) && { clashes: top.filter((c) => crowded.under.get(c.id) === e.id).map((c) => entryOf(c, input, overlayOf.get(c.id))) }),
     }));
     return { date, entries };
   });

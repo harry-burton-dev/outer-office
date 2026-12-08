@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRecords } from "@trellis/framework";
 import { PlusIcon } from "lucide-react";
-import { lanes, splitDays } from "@/calendar/lanes";
+import { collisions, lanes, splitDays, type Lane } from "@/calendar/lanes";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DiaryCalendar, viewRange, type DiaryEvent, type DiaryView } from "@/calendar/diary-calendar";
 import { Button } from "@/components/ui/button";
@@ -41,11 +41,14 @@ function Entry({ face, shapes, time, timeZone, lines, more }: { face: EventFace;
       ? { className: "absolute inset-0", style: { background: `color-mix(in srgb, var(--background) ${Math.round(face.veil * 100)}%, transparent)` } }
       : face.lensFill
         ? { className: "absolute inset-0", style: { background: face.lensFill } }
-        : { className: `absolute inset-0 ${TONE_FILL[toneOf(face)]}` };
+        : face.macro
+          ? { className: "absolute inset-0 border border-dashed border-foreground/25 bg-foreground/[0.04]" }
+          : { className: `absolute inset-0 ${TONE_FILL[toneOf(face)]}` };
   return (
     <div className="min-w-0 pl-2" data-ghost={face.ghost ? "" : undefined}>
       <span aria-hidden {...cover} />
-      <span aria-hidden className="absolute inset-y-1 left-1 w-[3px] rounded-full bg-(--fc-event-color)" />
+      {/* Routine blocks sit flush, without the colour stripe. */}
+      {(face.ghost || face.veil || face.lensFill || face.macro || toneOf(face) !== "routine") && <span aria-hidden className="absolute inset-y-1 left-1 w-[3px] rounded-full bg-(--fc-event-color)" />}
       {face.clash && (
         <span aria-hidden data-clash={face.clash.severity} title={`${CLASH_LABELS[face.clash.severity]} with ${face.clash.with.join(", ")}`} className={`absolute inset-y-0 right-0 w-1 rounded-r-[inherit] ${CLASH_EDGE[face.clash.severity]}`} />
       )}
@@ -72,6 +75,35 @@ function MoreMenu({ more, onOpen }: { more: readonly { id: string; title: string
         {more.map((m) => <DropdownMenuItem key={m.id} onClick={() => onOpen(m.id)}>{m.title}</DropdownMenuItem>)}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/**
+ * The Overview's "+N Clashes": the meetings collapsed under this one. A click opens
+ * them in a drawer inside the block (index.css lets it spill out); each opens its panel.
+ */
+function ClashDrawer({ more, onOpen }: { more: readonly { id: string; title: string; time: string }[]; onOpen(id: string): void }) {
+  const [open, setOpen] = useState(false);
+  if (more.length === 0) return null;
+  const stop = (e: { stopPropagation(): void }) => e.stopPropagation();
+  return (
+    <div className="relative mt-0.5" data-drawer-open={open ? "" : undefined}>
+      <button type="button" aria-expanded={open} onPointerDown={stop} onClick={(e) => { stop(e); setOpen(!open); }} data-clash-drawer="" data-no-open=""
+        className="w-fit whitespace-nowrap bg-destructive px-1 text-xs font-medium text-white focus-visible:outline-2 focus-visible:outline-ring">
+        +{more.length} Clash{more.length === 1 ? "" : "es"}
+      </button>
+      {open && (
+        <ul className="mt-0.5 flex flex-col border bg-background shadow-sm">
+          {more.map((m) => (
+            <li key={m.id}>
+              <button type="button" data-no-open="" onPointerDown={stop} onClick={(e) => { stop(e); onOpen(m.id); }} className="w-full whitespace-nowrap px-1 text-left text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+                <span className="tabular-nums text-muted-foreground">{m.time}</span> {m.title}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -103,7 +135,8 @@ const sameInstant = (a: string | undefined, b: string): boolean => a !== undefin
 const typing = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 
-export function Diary({ principalId }: { principalId: string }) {
+/** `overview`: anchors hold the meetings inside them, and three or more in a half hour collapse into "+N Clashes". */
+export function Diary({ principalId, overview = false }: { principalId: string; overview?: boolean }) {
   const { timezone, today, now, isViewer, openPanel } = useApp();
   const office = useOffice();
   const events = useRecords("events");
@@ -144,8 +177,8 @@ export function Diary({ principalId }: { principalId: string }) {
   const data = useMemo(() => {
     const lens = lensById(lensId);
     const suggested = new Set(suggestions.filter((x) => !x._deleted && x.state === "open").map((x) => x.event ?? ""));
-    return diaryData(events, overlays, principalId, tags, lens ? { lens, now: new Date(now) } : undefined, { layer, proposals, liveAlpha, suggested }, timezone);
-  }, [events, overlays, principalId, tags, lensId, now, layer, proposals, liveAlpha, timezone, suggestions]);
+    return diaryData(events, overlays, principalId, tags, lens ? { lens, now: new Date(now) } : undefined, { layer, proposals, liveAlpha, suggested }, timezone, overview);
+  }, [events, overlays, principalId, tags, lensId, now, layer, proposals, liveAlpha, timezone, suggestions, overview]);
 
   // Two-lane days: Primary on the left, Holds / Clashes / Fringe on the right (calendar/lanes.ts).
   const dayStart = office?.dayStart || DEFAULT_DAY_START;
@@ -154,17 +187,24 @@ export function Diary({ principalId }: { principalId: string }) {
     () => data.events.map((e) => ({ id: e.id, start: e.start, end: e.end, allDay: e.allDay, hold: data.faces.get(e.id)?.hold === true })),
     [data],
   );
-  const laneOf = useMemo(() => lanes(laneEntries, timezone, dayStart, dayEnd), [laneEntries, timezone, dayStart, dayEnd]);
+  // The Overview draws no lanes: it collapses crowded half hours instead.
+  const laneOf = useMemo(() => (overview ? new Map<string, Lane>() : lanes(laneEntries, timezone, dayStart, dayEnd)), [overview, laneEntries, timezone, dayStart, dayEnd]);
+  const collapsed = useMemo(() => (overview ? collisions(laneEntries) : undefined), [overview, laneEntries]);
   const split = useMemo(() => [...splitDays(laneEntries, laneOf, timezone)], [laneEntries, laneOf, timezone]);
   const shownEvents = useMemo(
     () => data.events.flatMap((e) => {
       const lane = laneOf.get(e.id);
-      if (lane?.lane === "hidden") return [];
+      if (lane?.lane === "hidden" || collapsed?.under.has(e.id)) return [];
       if (!lane) return [e];
       return [{ ...e, lane: lane.lane === "primary" ? ("primary" as const) : { col: lane.col, cols: lane.cols } }];
     }),
-    [data, laneOf],
+    [data, laneOf, collapsed],
   );
+  /** The meetings collapsed into an entry's "+N Clashes" in the Overview. */
+  const clashesUnder = (entryId: string) => (collapsed?.more.get(entryId) ?? []).map((id) => {
+    const e = data.events.find((x) => x.id === id);
+    return { id, title: data.faces.get(id)?.title ?? "Meeting", time: e ? `${formatTime(e.start, timezone)}–${formatTime(e.end, timezone)}` : "" };
+  });
   /** The entries collapsed into a side-lane entry's "+N more", as id and title. */
   const moreOf = (entryId: string): { id: string; title: string }[] => {
     const lane = laneOf.get(entryId);
@@ -253,7 +293,7 @@ export function Diary({ principalId }: { principalId: string }) {
       <TagMenu target="event" id={id} own={face.ownTags} onOpen={open} actions={actions}>
         <div className="min-w-0">
           <HoverCard lines={() => hoverLines(face, drawnAt(id, event), events, shapesOf(id), timezone)} focused={cardFor === event.id}>
-            <div className="min-w-0"><Entry face={face} shapes={shapesOf(id)} time={time} timeZone={timezone} lines={lines} more={<MoreMenu more={moreOf(event.id)} onOpen={onEventClick} />} /></div>
+            <div className="min-w-0"><Entry face={face} shapes={shapesOf(id)} time={time} timeZone={timezone} lines={lines} more={overview ? <ClashDrawer more={clashesUnder(event.id)} onOpen={onEventClick} /> : <MoreMenu more={moreOf(event.id)} onOpen={onEventClick} />} /></div>
           </HoverCard>
         </div>
       </TagMenu>

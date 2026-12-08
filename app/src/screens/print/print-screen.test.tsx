@@ -135,3 +135,27 @@ test("B15: the day sheet prints a parent with its children as a timed run of sho
     "13:15–14:00Factory tour · Shop floor", "15:00–15:30Speech: apprentices",
   ]);
 });
+
+test("OUT-85: with Overview on, the visit holds what is inside it without links, and a crowded half hour prints as one with +2 clashes", async () => {
+  await renderApp({
+    now: MONDAY_NOW,
+    seed: (s) => {
+      const a = s.principal("PRINCIPAL-A");
+      importEvents(s, MONDAY_NOW, a, [
+        syntheticEvent("v", { subject: "Visit: Northfield Works", location: "Northfield Works", start: "2026-11-24T13:00:00Z", end: "2026-11-24T16:00:00Z" }),
+        syntheticEvent("s", { subject: "Speech: apprentices", start: "2026-11-24T15:00:00Z", end: "2026-11-24T15:30:00Z" }),
+        syntheticEvent("b", { subject: "Board pre-meet", location: "Board room", start: "2026-11-24T09:00:00Z", end: "2026-11-24T10:00:00Z" }),
+        syntheticEvent("r", { subject: "Roundtable", location: "Conference suite B", start: "2026-11-24T09:30:00Z", end: "2026-11-24T11:30:00Z" }),
+        syntheticEvent("i", { subject: "Hold: investor call", location: "Microsoft Teams Meeting", start: "2026-11-24T09:30:00Z", end: "2026-11-24T10:30:00Z" }),
+      ]);
+    },
+    children: <Chosen />,
+  });
+  fireEvent.change(screen.getByLabelText("Day"), { target: { value: TUESDAY } });
+  const titles = () => Array.from(document.querySelectorAll("[data-sheet-entry] h3")).map((h) => h.textContent);
+  expect(titles()).toEqual(["Board pre-meet", "Hold: investor call", "Roundtable", "Visit: Northfield Works", "Speech: apprentices"]);
+  fireEvent.click(screen.getByRole("button", { name: "Overview" }));
+  expect(titles()).toEqual(["Board pre-meet", "Visit: Northfield Works"]);
+  expect(document.querySelector("[data-sheet-clashes]")?.textContent).toBe("+2 clashes: Hold: investor call 09:30–10:30, Roundtable 09:30–11:30");
+  expect(Array.from(screen.getByRole("region", { name: "Run of show" }).querySelectorAll("li")).map((li) => li.textContent)).toEqual(["15:00–15:30Speech: apprentices · Room 1"]);
+});

@@ -26,8 +26,8 @@ export interface Week {
   dayEnd: string;
 }
 
-/** A week of the principal's live diary, with a lens laid over it when one is chosen. */
-export function useWeek(principalId: string, lensId: string | null = null): Week {
+/** A week of the principal's live diary, with a lens laid over it when one is chosen, and anchors holding what is inside them in the Overview. */
+export function useWeek(principalId: string, lensId: string | null = null, overview = false): Week {
   const { timezone, today, now } = useApp();
   const office = useOffice();
   const events = useRecords("events");
@@ -37,8 +37,8 @@ export function useWeek(principalId: string, lensId: string | null = null): Week
   const days = weekDays(date);
   const data = useMemo(() => {
     const lens = lensById(lensId);
-    return diaryData(events, overlays, principalId, tags, lens ? { lens, now: new Date(now) } : undefined, { layer: "live", proposals: [] }, timezone);
-  }, [events, overlays, principalId, tags, lensId, now, timezone]);
+    return diaryData(events, overlays, principalId, tags, lens ? { lens, now: new Date(now) } : undefined, { layer: "live", proposals: [] }, timezone, overview);
+  }, [events, overlays, principalId, tags, lensId, now, timezone, overview]);
   const entries = useMemo(
     () => data.events.map((e) => ({ ...e, clash: data.faces.get(e.id)?.clash !== undefined })),
     [data],

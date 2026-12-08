@@ -135,3 +135,61 @@ export function suggestedParent(event: Event, events: readonly Event[], overlays
       dateIn(p.start, zone) === day && isInside(event, p) && length(p) >= 2 * length(event))
     .sort((a, b) => length(a) - length(b) || byStart(a, b))[0];
 }
+
+const MACRO_MS = 3 * 3_600_000;
+/** An anchor commitment the Overview draws as a container: three hours or longer, or a visit or travel. */
+export const isMacro = (event: Event): boolean =>
+  hasTimes(event) && event.allDay !== true && (ms(event.end) - ms(event.start) >= MACRO_MS || /^\s*(visit|travel)\b/i.test(event.subject ?? ""));
+
+/**
+ * The Overview's containers (OUT-85): each engagement drawn inside another, by id,
+ * mapped to that container's id. An engagement goes inside its linked parent when it
+ * sits within it; otherwise, automatically, inside the shortest engagement on the same
+ * day that holds it wholly, is longer and is not a hold, and is either an anchor
+ * (isMacro), or at least twice as long and suggesting the two belong together: the
+ * same physical place, or a word of four or more letters in both titles. Two meetings
+ * that merely overlap, even in the same room, stay apart, so a real clash is never
+ * tucked away. Containers go one level deep: one that sits inside
+ * another hands its own contents up to it. Nothing is written.
+ */
+const isHold = (e: Event, held = false): boolean => e.showAs === "tentative" || held || /^\s*hold\b/i.test(e.subject ?? "");
+const words = (title: string | undefined): Set<string> => new Set((title ?? "").toLowerCase().match(/[a-z]{4,}/g) ?? []);
+/** Whether `child` suggests it is part of `parent`: the same physical place, or a word of four or more letters in both titles. */
+function belongs(child: Event, parent: Event): boolean {
+  // Online meetings share a "place" (Teams, Zoom) without belonging together.
+  const place = (e: Event) => (e.online === true || /teams|zoom|webex|video|online|call/i.test(e.location ?? "") ? "" : (e.location ?? "").trim().toLowerCase());
+  if (place(child) && place(child) === place(parent)) return true;
+  const theirs = words(parent.subject);
+  return [...words(child.subject)].some((w) => theirs.has(w));
+}
+
+export function overviewParents(events: readonly Event[], overlays: readonly Overlay[], zone: string): Map<string, string> {
+  const overlayOf = overlaysByEvent(overlays);
+  const shown = inDiary(events, overlayOf).filter((e) => e.allDay !== true);
+  const byId = new Map(shown.map((e) => [e.id, e]));
+  const length = (e: Timed) => ms(e.end) - ms(e.start);
+  const direct = new Map<string, string>();
+  for (const e of shown) {
+    const linked = byId.get(overlayOf.get(e.id)?.parent ?? "");
+    if (linked && isInside(e, linked)) {
+      direct.set(e.id, linked.id);
+      continue;
+    }
+    const day = dateIn(e.start, zone);
+    const holder = shown
+      .filter((p) => p.id !== e.id && p.principal === e.principal && dateIn(p.start, zone) === day && isInside(e, p) &&
+        length(p) > length(e) && !isHold(p, overlayOf.get(p.id)?.held === true) && (isMacro(p) || (length(p) >= 2 * length(e) && belongs(e, p))))
+      .sort((a, b) => length(a) - length(b) || byStart(a, b))[0];
+    if (holder) direct.set(e.id, holder.id);
+  }
+  const top = (id: string): string => {
+    const seen = new Set<string>();
+    let at = id;
+    while (direct.has(at) && !seen.has(at)) {
+      seen.add(at);
+      at = direct.get(at) ?? at;
+    }
+    return at;
+  };
+  return new Map([...direct.keys()].map((id) => [id, top(id)]));
+}

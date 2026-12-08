@@ -44,24 +44,31 @@ export function CalendarScreen() {
   const events = useRecords("events");
   const line = useHeaderLine(principalId ?? "", timezone);
   const [view, setView] = useState<View>("diary");
+  const [overview, setOverview] = useState(false);
   if (principalId === null) return <PageHeader title={TITLE} />;
   const any = hasAnyEvent(events, principalId);
   const switcher = any ? (
+    <div className="flex items-center gap-2">
+    {(view === "diary" || view === "timeline") && (
+      <Button variant={overview ? "secondary" : "outline"} size="sm" aria-pressed={overview} onClick={() => setOverview(!overview)}
+        title="Anchors hold the meetings inside them; three or more in a half hour collapse into +N Clashes">Overview</Button>
+    )}
     <ToggleGroup aria-label="View" variant="outline" size="sm" spacing={0} value={[view]} onValueChange={(next: unknown[]) => VIEWS.includes(next[0] as View) && setView(next[0] as View)}>
       <ToggleGroupItem value="diary" className={SELECTED}>Diary</ToggleGroupItem>
       <ToggleGroupItem value="timeline" className={SELECTED}>Timeline</ToggleGroupItem>
       <ToggleGroupItem value="triage" className={SELECTED}>Triage</ToggleGroupItem>
       <ToggleGroupItem value="list" className={SELECTED}>List</ToggleGroupItem>
     </ToggleGroup>
+    </div>
   ) : undefined;
   return (
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader title={TITLE} description={line || undefined} actions={switcher} />
       {!any ? <NoCalendar />
         : view === "list" ? <EventList key={principalId} principalId={principalId} />
-        : view === "timeline" ? <Timeline key={principalId} principalId={principalId} />
+        : view === "timeline" ? <Timeline key={principalId} principalId={principalId} overview={overview} />
         : view === "triage" ? <Triage key={principalId} principalId={principalId} />
-        : <Diary principalId={principalId} />}
+        : <Diary principalId={principalId} overview={overview} />}
     </div>
   );
 }

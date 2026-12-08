@@ -3,7 +3,7 @@ import { ShapeIcon } from "@/cards/shape-icon";
 import { TagDot } from "@/tags/tag-dot";
 import { formatTime } from "@/domain/dates";
 import type { ClashSeverity } from "@/domain/clashes";
-import type { EventFace } from "./calendar-data";
+import { MASKED_TITLE, type EventFace } from "./calendar-data";
 
 /** How each clash severity reads, for the edge's label and the hover text. */
 export const CLASH_LABELS: Record<ClashSeverity, string> = { hard: "Clash", soft: "Soft clash", away: "Clashes with time away" };
@@ -11,20 +11,24 @@ export const CLASH_LABELS: Record<ClashSeverity, string> = { hard: "Clash", soft
 export const CLASH_EDGE: Record<ClashSeverity, string> = { hard: "bg-destructive", soft: "bg-amber-500", away: "bg-sky-500" };
 
 /**
- * What a meeting's surface says at a glance: a hard clash (crimson, hatched), a hold or
- * tentative meeting (amber, dashed edge, so it recedes), or a firm booking (slate blue).
+ * "Rack focus" (OUT-85): routine blocks recede and what matters comes forward.
+ * Routine (a hold, a private block, reading or prep time) sits flush with the grid,
+ * dim and borderless. A firm commitment is a bright slate card with a blue top edge.
+ * A hard clash glows coral and keeps its hatching, so conflicts draw the eye first.
  */
-export type Tone = "clash" | "hold" | "firm";
-export const toneOf = (face: EventFace): Tone => (face.clash?.severity === "hard" ? "clash" : face.hold ? "hold" : "firm");
+export type Tone = "clash" | "routine" | "firm";
+const ROUTINE_TITLE = /^\s*(reading|prep|admin|focus|personal|travel time)\b/i;
+export const toneOf = (face: EventFace): Tone =>
+  face.clash?.severity === "hard" ? "clash" : face.hold || face.title === MASKED_TITLE || ROUTINE_TITLE.test(face.title) ? "routine" : "firm";
 const HATCH = "[background-image:repeating-linear-gradient(135deg,transparent_0_5px,rgba(248,81,73,0.22)_5px_7px)]";
-/** The fill and 1px edge drawn over the meeting's block. */
+/** The surface drawn over the meeting's block. Dark values are the brief's; light ones keep the same order of emphasis. */
 export const TONE_FILL: Record<Tone, string> = {
-  clash: `border border-[rgba(248,81,73,0.7)] bg-[rgba(248,81,73,0.18)] ${HATCH}`,
-  hold: "border border-dashed border-[rgba(210,153,34,0.75)] bg-[rgba(210,153,34,0.12)]",
-  firm: "border border-[rgba(56,139,253,0.45)] bg-[rgba(56,139,253,0.14)]",
+  clash: `border border-[#CF222E] dark:border-[#F85149] bg-[rgba(207,34,46,0.08)] dark:bg-[rgba(248,81,73,0.16)] shadow-[0_0_8px_rgba(207,34,46,0.35)] dark:shadow-[0_0_10px_rgba(248,81,73,0.45)] ${HATCH}`,
+  routine: "bg-[#F1F3F5] dark:bg-[#1C1E22]",
+  firm: "bg-white dark:bg-[#2B323B] border-t-2 border-t-[#2563EB] dark:border-t-[#60A5FA] shadow-sm",
 };
-const TONE_TITLE: Record<Tone, string> = { clash: "text-red-800 dark:text-red-100", hold: "text-amber-900 dark:text-amber-100", firm: "" };
-const TONE_TIME: Record<Tone, string> = { clash: "text-red-800 dark:text-red-200/75", hold: "text-amber-900 dark:text-amber-200/75", firm: "text-sky-900 dark:text-sky-200/70" };
+const TONE_TITLE: Record<Tone, string> = { clash: "text-red-800 dark:text-red-100", routine: "text-[#57606A] dark:text-[#7D8590]", firm: "text-slate-900 dark:text-[#F8FAFC]" };
+const TONE_TIME: Record<Tone, string> = { clash: "text-red-800 dark:text-red-200", routine: "text-[#57606A] dark:text-[#7D8590]", firm: "text-slate-600 dark:text-slate-300" };
 
 /** A card on the meeting, as its template's shape: solid once complete, faint until then. */
 export interface CardShape {
@@ -71,9 +75,9 @@ export function EventFaceView({ face, shapes = [], time, timeZone = "UTC", lines
       </span>
       {time && <span className={`truncate text-[0.6875rem] tabular-nums ${tone ? TONE_TIME[tone] : "text-foreground/75"}`}>{time}</span>}
       {face.children && face.children.length > 0 && (
-        <ol className="flex flex-col gap-px border-l border-foreground/30 pl-1" aria-label="Linked engagements" data-linked-children="">
+        <ol className={face.macro ? "flex flex-col gap-0.5 pl-2" : "flex flex-col gap-px border-l border-foreground/30 pl-1"} aria-label="Linked engagements" data-linked-children="">
           {face.children.map((child) => (
-            <li key={child.id} className="truncate text-[0.6875rem]">
+            <li key={child.id} className={face.macro ? "w-fit max-w-full truncate border border-[rgba(56,139,253,0.45)] bg-background px-1.5 text-[0.6875rem]" : "truncate text-[0.6875rem]"}>
               <span className="tabular-nums text-foreground/75">{formatTime(child.start, timeZone)}</span> {child.title}
             </li>
           ))}

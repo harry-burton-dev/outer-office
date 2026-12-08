@@ -84,3 +84,31 @@ export function lanes(entries: readonly LaneEntry[], zone: string, dayStart: str
 export function splitDays(entries: readonly LaneEntry[], laneOf: ReadonlyMap<string, Lane>, zone: string): Set<string> {
   return new Set(entries.filter((e) => laneOf.has(e.id)).map((e) => dateIn(e.start, zone)));
 }
+
+const WINDOW_MS = 30 * 60_000;
+
+/**
+ * The Overview's collision collapse (OUT-85): wherever three or more timed entries
+ * meet the same 30-minute window, the first confirmed one (not a hold, earliest,
+ * then longest) stays and the rest collapse into its "+N Clashes". Returns the
+ * entries that stay with what collapsed into them, and each collapsed one with
+ * the entry it went under. Entries in no such window are left out.
+ */
+export function collisions(entries: readonly LaneEntry[]): { more: Map<string, string[]>; under: Map<string, string> } {
+  const more = new Map<string, string[]>();
+  const under = new Map<string, string>();
+  const timed = entries.filter((e) => !e.allDay && e.start && e.end);
+  const rank = (a: LaneEntry, b: LaneEntry) => Number(a.hold) - Number(b.hold) || (loses(a, b) ? 1 : -1);
+  for (const opener of [...timed].sort((a, b) => Date.parse(a.start) - Date.parse(b.start))) {
+    const [from, to] = [Date.parse(opener.start), Date.parse(opener.start) + WINDOW_MS];
+    const inWindow = timed.filter((e) => !under.has(e.id) && Date.parse(e.start) < to && from < Date.parse(e.end));
+    if (inWindow.length < 3) continue;
+    const kept = inWindow.find((e) => more.has(e.id)) ?? [...inWindow].sort(rank)[0];
+    for (const e of inWindow) {
+      if (e === kept || more.has(e.id)) continue;
+      under.set(e.id, kept.id);
+      more.set(kept.id, [...(more.get(kept.id) ?? []), e.id]);
+    }
+  }
+  return { more, under };
+}

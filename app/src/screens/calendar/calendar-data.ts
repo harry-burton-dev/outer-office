@@ -7,7 +7,7 @@ import { eventsForPrincipal, type Event, type Overlay } from "@/domain/selectors
 import { eventTags, type Tag } from "@/domain/tags";
 import { ARCHIVE_REASONS } from "@/domain/commands/overlay";
 import { LENS_COLOUR, lensFill, type Lens } from "@/domain/lenses";
-import { clashes, clashesByEvent, isInside, type ClashSeverity } from "@/domain/clashes";
+import { clashes, clashesByEvent, isInside, isMacro, overviewParents, type ClashSeverity } from "@/domain/clashes";
 
 export type Mark = "Move proposed" | "Proposed" | "New" | "Gone from Outlook" | "Archived" | `Archived: ${string}` | "Flagged" | "Moved" | "Quiet" | "Outside its parent" | "Suggested";
 export type Proposal = RowOf<"proposals">;
@@ -62,6 +62,8 @@ export interface EventFace {
   priority?: 1 | 2 | 3;
   /** The engagements linked under it, drawn inside its block, by start. */
   children?: readonly LinkedChild[];
+  /** In the Overview: an anchor (a visit, travel, three hours or more, or holding others), drawn as a faint container. */
+  macro?: boolean;
 }
 
 /** An engagement drawn inside its parent's block. */
@@ -131,8 +133,9 @@ const asEvent = (p: Proposal): Event => ({
  * The diary on one layer, and each entry's face. Live: the principal's events, with any
  * that have a proposal ghosted where they are. Proposed: those events at their proposed
  * times, each with a ghost where it is now. Graveyard: the events gone from Outlook.
+ * With `overview`, meetings inside an anchor are drawn inside it as well as linked ones (overviewParents).
  */
-export function diaryData(events: readonly Event[], overlays: readonly Overlay[], principal: string, tags: readonly Tag[] = [], lensOn?: LensOn, layerOn: LayerOn = { layer: "live", proposals: [] }, zone = "UTC"): DiaryData {
+export function diaryData(events: readonly Event[], overlays: readonly Overlay[], principal: string, tags: readonly Tag[] = [], lensOn?: LensOn, layerOn: LayerOn = { layer: "live", proposals: [] }, zone = "UTC", overview = false): DiaryData {
   const overlayOf = new Map(overlays.filter((o) => !o._deleted).map((o) => [o.event ?? "", o]));
   const live = layerOn.proposals.filter((p) => !p._deleted && p.start && p.end);
   const proposalOf = new Map(live.filter((p) => p.kind !== "new" && p.event).map((p) => [p.event ?? "", p]));
@@ -153,8 +156,9 @@ export function diaryData(events: readonly Event[], overlays: readonly Overlay[]
   // A child sitting inside its parent is drawn inside the parent's block; one a sync moved outside stays a block of its own.
   const realById = new Map(real.map((e) => [e.id, e]));
   const childrenOf = new Map<string, LinkedChild[]>();
+  const autoParent = overview ? overviewParents(real, overlays, zone) : undefined;
   for (const e of real) {
-    const parent = realById.get(overlayOf.get(e.id)?.parent ?? "");
+    const parent = realById.get(autoParent ? autoParent.get(e.id) ?? "" : overlayOf.get(e.id)?.parent ?? "");
     if (!parent || !isInside(e, parent)) continue;
     childrenOf.set(parent.id, [...(childrenOf.get(parent.id) ?? []), { id: e.id, title: titleOf(e), start: e.start, end: e.end }]);
   }
@@ -183,6 +187,7 @@ export function diaryData(events: readonly Event[], overlays: readonly Overlay[]
     if (e.masked !== true && !quiet && (priority === 1 || priority === 2 || priority === 3)) face.priority = priority;
     const children = ghost ? undefined : childrenOf.get(e.id);
     if (children) face.children = children;
+    if (overview && (children || isMacro(e))) face.macro = true;
     // The slider veils the live diary behind the proposals, not the proposals themselves.
     if (veil > 0 && !proposed) face.veil = veil;
     return [e.id, face];

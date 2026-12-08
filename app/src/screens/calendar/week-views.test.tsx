@@ -38,6 +38,25 @@ describe("timeline view", () => {
   });
 });
 
+describe("overview", () => {
+  test("in the Timeline, three meetings in one half hour collapse into +2 Clashes, which expand inline", async () => {
+    const crowded = (s: Seeder) => {
+      s.principal("PRINCIPAL-A");
+      s.run(importApply, { now: NOW, principal: rows(s.device, "principals")[0]!.id, file: "a.ics", diff: { ...DIFF, added: [...DIFF.added, meeting("d", "Investor call", "09:30", "10:30")] } });
+    };
+    await renderApp({ seed: crowded, children: <><CalendarScreen /><AppProbe /></> });
+    view("Timeline");
+    expect(screen.getByRole("button", { name: /^Roundtable,/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Overview" }));
+    expect(screen.queryByRole("button", { name: /^Roundtable,/ })).toBeNull();
+    const badge = screen.getByRole("button", { name: "+2 Clashes" });
+    fireEvent.click(badge);
+    expect(screen.getByRole("button", { name: /^Roundtable,/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Investor call,/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Hide clashes" }).getAttribute("aria-expanded")).toBe("true");
+  });
+});
+
 describe("triage view", () => {
   test("brackets the clash, shows the overlap and attendees, and Keep A sets B quiet", async () => {
     const app = await renderApp({ seed, children: <><CalendarScreen /><AppProbe /></> });

@@ -258,6 +258,8 @@ export function DiaryCalendar({ events, view, date, timeZone, dayStart, dayEnd, 
 
   const eventClick = ({ event, jsEvent }: EventClickInfo) => {
     jsEvent.preventDefault();
+    // A control inside the entry (marked data-no-open) handles its own click; the entry doesn't open.
+    if (jsEvent.target instanceof Element && jsEvent.target.closest("[data-no-open]")) return;
     onEventClick(event.id);
   };
 
