@@ -114,7 +114,7 @@ export function Diary({ principalId }: { principalId: string }) {
   const suggestions = useRecords("suggestions");
   const [lastMove, setLastMove] = useState<LastMove | null>(null);
   const [onlyClashes, setOnlyClashes] = useState(false);
-  /** The entry whose hover card is open: hovered, or focused from the keyboard. */
+  /** The entry with keyboard focus, whose hover card follows it. Hover itself is each card's own state. */
   const [cardFor, setCardFor] = useState<string | undefined>(undefined);
   const [lastSuggestion, setLastSuggestion] = useState<{ title: string; start: string } | null>(null);
 
@@ -202,7 +202,7 @@ export function Diary({ principalId }: { principalId: string }) {
     return (
       <TagMenu target="event" id={id} own={face.ownTags} onOpen={open} actions={actions}>
         <div className="min-w-0">
-          <HoverCard lines={hoverLines(face, drawnAt(id, event), events, shapesOf(id), timezone)} open={cardFor === event.id} onOpenChange={(next) => setCardFor(next ? event.id : undefined)}>
+          <HoverCard lines={() => hoverLines(face, drawnAt(id, event), events, shapesOf(id), timezone)} focused={cardFor === event.id}>
             <div className="min-w-0"><Entry face={face} shapes={shapesOf(id)} time={time} timeZone={timezone} /></div>
           </HoverCard>
         </div>

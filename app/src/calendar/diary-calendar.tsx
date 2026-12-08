@@ -89,7 +89,7 @@ export function shiftTime(time: string, hours: number): string {
 
 /** The calendar day of an instant in `timeZone`, as YYYY-MM-DD. */
 export function dayIn(instant: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(instant);
+  return dateIn(instant.toISOString(), timeZone);
 }
 
 const addDay = (date: string, days: number): string => new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
@@ -103,9 +103,8 @@ const clock = (minutes: number): string => shiftTime("00:00", minutes / 60);
 
 /** The local date and minute of the day of an instant in `timeZone`. */
 function wallClock(instant: string, timeZone: string): { date: string; minute: number } {
-  const parts = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(instant));
-  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
-  return { date: dayIn(new Date(instant), timeZone), minute: part("hour") * 60 + part("minute") };
+  const [hour = 0, minute = 0] = formatTime(instant, timeZone).split(":").map(Number);
+  return { date: dateIn(instant, timeZone), minute: hour * 60 + minute };
 }
 
 /** The days a view shows, first and after-last, as YYYY-MM-DD: the date itself, or its Monday-to-Sunday week. */

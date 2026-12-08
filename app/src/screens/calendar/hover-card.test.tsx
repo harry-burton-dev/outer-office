@@ -1,5 +1,6 @@
 // The hover card's lines (OUT-85, brief 8.1), and that focusing a block from the keyboard opens it.
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
+import * as summary from "@/domain/day-summary";
 import { act, fireEvent, screen } from "@testing-library/react";
 import { cleanupApp, renderApp } from "@/app/testing/render-app";
 import type { Event } from "@/domain/selectors";
@@ -7,6 +8,12 @@ import { CalendarScreen } from "../calendar-screen";
 import type { EventFace } from "./calendar-data";
 import { hoverLines } from "./hover-card";
 import { importEvents, MONDAY_NOW, syntheticEvent } from "./testing/events";
+
+// A pass-through spy, to see whether the week's day summaries are worked out again.
+vi.mock("@/domain/day-summary", async (actual) => {
+  const real = await actual<typeof import("@/domain/day-summary")>();
+  return { ...real, daySummary: vi.fn(real.daySummary) };
+});
 
 afterEach(cleanupApp);
 
@@ -44,4 +51,27 @@ test("focusing a block from the keyboard opens its hover card, and leaving close
   fireEvent.blur(block);
   await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
   expect(document.querySelector("[data-hover-card]")).toBeNull();
+});
+
+test("hovering a block opens its card without working the week out again, and leaving closes it", async () => {
+  await renderApp({
+    now: MONDAY_NOW,
+    seed: (s) => importEvents(s, MONDAY_NOW, s.principal("PRINCIPAL-A"), [syntheticEvent("a1", { subject: "Budget review", location: "Room 7" })]),
+    children: <CalendarScreen />,
+  });
+  const block = screen.getByText("Budget review", { exact: true }).closest<HTMLElement>("[data-slot=tooltip-trigger]")!;
+  const summaries = vi.mocked(summary.daySummary);
+  summaries.mockClear();
+  fireEvent.pointerEnter(block, { pointerType: "mouse" });
+  fireEvent.mouseEnter(block);
+  fireEvent.pointerMove(block, { pointerType: "mouse" });
+  fireEvent.mouseMove(block);
+  await act(async () => { await new Promise((r) => setTimeout(r, 600)); });
+  expect(document.querySelector("[data-hover-card]")?.textContent).toMatch(/Budget review/);
+  expect(summaries).not.toHaveBeenCalled();
+  fireEvent.pointerLeave(block, { pointerType: "mouse" });
+  fireEvent.mouseLeave(block);
+  await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
+  expect(document.querySelector("[data-hover-card]")).toBeNull();
+  expect(summaries).not.toHaveBeenCalled();
 });

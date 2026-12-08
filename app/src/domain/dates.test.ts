@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { addDays, dateIn, formatDay, formatTime, instantIn, relativeDay, todayIn, weekdayOf } from "./dates";
 
 const LONDON = "Europe/London";
@@ -41,6 +41,13 @@ describe("todayIn and dateIn", () => {
   test("works in another zone", () => {
     expect(todayIn("America/New_York", "2026-11-24T03:00:00Z")).toBe("2026-11-23");
   });
+});
+
+test("formatting again in the same zone reuses its formatter: making one is slow, and the diary formats thousands of times a render", () => {
+  const made = vi.spyOn(Intl, "DateTimeFormat");
+  for (let i = 0; i < 50; i++) dateIn(`2026-11-${String((i % 28) + 1).padStart(2, "0")}T10:00:00Z`, "Pacific/Auckland");
+  expect(made.mock.calls.length).toBeLessThanOrEqual(1);
+  made.mockRestore();
 });
 
 describe("relativeDay", () => {
