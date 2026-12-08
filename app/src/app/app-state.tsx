@@ -10,6 +10,7 @@ import { isViewer as isViewerIn } from "@/domain/selectors";
 import { DiaryInboxProvider } from "@/automate/diary-inbox-state";
 import { resolvePrincipal, useActivePrincipals } from "./principals";
 import type { Screen } from "./screens";
+import { UpdatesProvider } from "./updates-data";
 
 export type Panel =
   | { kind: "engagement"; id: string }
@@ -106,7 +107,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactElement
   );
   return (
     <AppContext.Provider value={value}>
-      <DiaryInboxProvider canApply={!isViewer} timeZone={timezone} now={now}>{children}</DiaryInboxProvider>
+      <DiaryInboxProvider canApply={!isViewer} timeZone={timezone} now={now}><UpdatesProvider>{children}</UpdatesProvider></DiaryInboxProvider>
     </AppContext.Provider>
   );
 }
