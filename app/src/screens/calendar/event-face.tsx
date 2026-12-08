@@ -29,8 +29,9 @@ export const TONE_FILL: Record<Tone, string> = {
   routine: "border border-black/[0.06] dark:border-white/[0.06] bg-event-routine",
   firm: "border border-event-firm-border border-t-2 border-t-event-firm-edge bg-event-firm",
 };
-/** The surface drawn over a meeting's block in a colour scheme: Rack Focus by tone, Default by its first tag's colour. */
+/** The surface drawn over a meeting's block in a colour scheme: an Overview anchor dashed, otherwise Rack Focus by tone, Default by its first tag's colour. */
 export function fillOf(face: EventFace, scheme: SchemeId): { className: string; style?: CSSProperties; tone?: Tone } {
+  if (face.macro) return { className: "border border-dashed border-foreground/25 bg-foreground/[0.04]" };
   if (scheme === "rack") {
     const tone = toneOf(face);
     return { className: TONE_FILL[tone], tone };

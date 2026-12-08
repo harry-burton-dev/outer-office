@@ -46,32 +46,11 @@ export function EventCalendarToolbar({
           variant="outline"
           size="sm"
         >{buttons.today.text}</Button>
-        <div className="flex items-center">
-          <Button
-            onClick={() => controller.prev()}
-            disabled={buttons.prev.isDisabled}
-            aria-label={buttons.prev.hint}
-            variant="outline"
-            size="icon-sm"
-            className="rounded-r-none"
-          >
-            <EventCalendarPrevIcon />
-          </Button>
-          <Button
-            onClick={() => controller.next()}
-            disabled={buttons.next.isDisabled}
-            aria-label={buttons.next.hint}
-            variant="outline"
-            size="icon-sm"
-            className="rounded-l-none border-l-0"
-          >
-            <EventCalendarNextIcon />
-          </Button>
-        </div>
-        <div className="flex min-w-0 flex-col">
-          <div className="text-base font-medium">{controller.view?.title}</div>
-          {subtitle && <div className="truncate font-mono text-xs text-muted-foreground">{subtitle}</div>}
-        </div>
+        <PrevNext
+          prev={{ onClick: () => controller.prev(), disabled: buttons.prev.isDisabled, 'aria-label': buttons.prev.hint }}
+          next={{ onClick: () => controller.next(), disabled: buttons.next.isDisabled, 'aria-label': buttons.next.hint }}
+        />
+        <ToolbarTitle title={controller.view?.title} line={subtitle} />
       </div>
       <div className="flex items-center gap-2">
       {children}
@@ -88,6 +67,30 @@ export function EventCalendarToolbar({
         </TabsList>
       </Tabs>
       </div>
+    </div>
+  )
+}
+
+type PairButton = Pick<React.ComponentProps<'button'>, 'onClick' | 'disabled' | 'aria-label'>
+
+/** The previous / next arrows, joined into one segmented pair. */
+export function PrevNext({ prev, next }: { prev: PairButton; next: PairButton }) {
+  return (
+    <div className="flex items-center">
+      <Button {...prev} variant="outline" size="icon-sm" className="rounded-r-none"><EventCalendarPrevIcon /></Button>
+      <Button {...next} variant="outline" size="icon-sm" className="rounded-l-none border-l-0"><EventCalendarNextIcon /></Button>
+    </div>
+  )
+}
+
+/** A toolbar's date title with the principal and import line under it; `live` makes the title a heading read out when it changes. */
+export function ToolbarTitle({ title, line, live }: { title?: string; line?: string; live?: boolean }) {
+  return (
+    <div className="flex min-w-0 flex-col">
+      {title && (live
+        ? <h2 className="text-base font-medium" aria-live="polite">{title}</h2>
+        : <div className="text-base font-medium">{title}</div>)}
+      {line && <p className="truncate font-mono text-xs text-muted-foreground">{line}</p>}
     </div>
   )
 }

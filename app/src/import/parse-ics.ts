@@ -3,7 +3,7 @@
 // Occurrences are kept when windowStart <= start < windowEnd.
 import ICAL from "ical.js";
 import type { ImportedEvent } from "./types";
-import { eventKey } from "./types";
+import { compareEvents, eventKey } from "./types";
 import { detailsOf, isCancelled, isPrivate, maskDetails, textOf } from "./event-fields";
 import { expandMaster, expandOverride, recurrenceIdOf, type ExpandContext, type RawOccurrence } from "./expand";
 import { isValidTimeZone, toIso } from "./zoned-time";
@@ -121,9 +121,6 @@ function toImported(raw: RawOccurrence, masked: boolean): ImportedEvent {
     seriesId: raw.recurrenceId === "" ? "" : raw.uid,
   };
 }
-
-const compareEvents = (a: ImportedEvent, b: ImportedEvent): number =>
-  a.start.localeCompare(b.start) || a.uid.localeCompare(b.uid) || a.recurrenceId.localeCompare(b.recurrenceId);
 
 /** "20261012T000000Z" as ISO UTC, or "" when absent or not a UTC date-time. */
 function utcStamp(calendar: Component, name: string): string {

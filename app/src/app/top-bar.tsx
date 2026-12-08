@@ -5,11 +5,11 @@
 // opens Alerts (OUT-86).
 import { Plus } from "lucide-react";
 import { HealthIndicator, useSession } from "@trellis/framework";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { useApp } from "./app-state";
+import { CountBadge } from "./ui";
 import { ThemeToggle } from "./theme";
 import { useNeedsYou } from "./updates-data";
 import { usePeople } from "./people";
@@ -22,7 +22,7 @@ function NeedsActionButton() {
   return (
     <Button variant="outline" size="sm" onClick={() => openPanel({ kind: "needs-action" })}>
       Needs action{" "}
-      <Badge variant="outline" className="border-warning/60 font-mono text-warning">{count}</Badge>
+      <CountBadge count={count} className="border-warning/60 text-warning" />
     </Button>
   );
 }

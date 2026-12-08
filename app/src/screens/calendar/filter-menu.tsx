@@ -1,9 +1,9 @@
 // The diary toolbar's Filter: options in groups, ticked on and off. Options in
 // one group widen what shows; groups narrow each other.
 import { FunnelIcon } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { CountBadge } from "@/app/ui";
 import { FILTER_GROUPS, type FilterOption } from "./filter-model";
 
 export interface FilterMenuProps {
@@ -25,7 +25,7 @@ export function FilterMenu({ options, chosen, onChange }: FilterMenuProps) {
       <DropdownMenuTrigger render={<Button variant={count ? "secondary" : "outline"} size="sm" aria-label={count ? `Filter, ${count} on` : "Filter"} />}>
         <FunnelIcon />
         Filter
-        {count > 0 && <Badge variant="outline" className="font-mono">{count}</Badge>}
+        {count > 0 && <CountBadge count={count} />}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="max-h-[70vh] w-60 overflow-y-auto">
         {FILTER_GROUPS.map(({ group, label }, i) => {

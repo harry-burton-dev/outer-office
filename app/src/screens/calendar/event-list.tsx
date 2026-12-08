@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useApp } from "@/app/app-state";
 import { EmptyState } from "@/app/ui";
+import { ToolbarTitle } from "@/components/event-calendar-toolbar";
 import { formatDay, formatTime } from "@/domain/dates";
 import { useChrome } from "./chrome";
 import { DEFAULT_FILTER, filterRows, listRows, SHOWS, SORTS, WHENS, type ListFilter, type ListRow } from "./event-list-model";
@@ -88,7 +89,7 @@ export function EventList({ principalId }: { principalId: string }) {
         <Choice label="Sort" options={SORTS} value={filter.sort} onChange={(sort) => change({ sort })} />
         <span className="text-sm text-muted-foreground">{rows.length} of {all.length}</span>
         <div className="ml-auto flex items-center gap-2">
-          {line && <span className="font-mono text-xs text-muted-foreground">{line}</span>}
+          <ToolbarTitle line={line} />
           {switcher}
         </div>
       </div>

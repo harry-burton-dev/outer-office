@@ -6,7 +6,7 @@
 // flow's raw response by automate/graph-calendar.ts, which checks their shape;
 // this module checks count, series masters, UTC times, and the window.
 import type { Attendee, ImportedEvent } from "./types";
-import { eventKey } from "./types";
+import { compareEvents, eventKey } from "./types";
 import type { ParseResult } from "./parse-ics";
 import { MASKED_SUBJECT } from "./event-fields";
 import { isValidTimeZone, toIso, wallClockToUtc } from "./zoned-time";
@@ -230,9 +230,6 @@ function toImported(event: DiaryEvent, masters: ReadonlyMap<string, string>, zon
     seriesId: event.seriesMasterId ? key.uid : "",
   };
 }
-
-const compareEvents = (a: ImportedEvent, b: ImportedEvent): number =>
-  a.start.localeCompare(b.start) || a.uid.localeCompare(b.uid) || a.recurrenceId.localeCompare(b.recurrenceId);
 
 function read(payload: DiaryPayload, options: AutomateParseOptions, warn: (m: string) => void): ParseResult {
   if (payload.events.length !== payload.count) {

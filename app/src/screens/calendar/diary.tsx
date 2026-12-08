@@ -43,9 +43,7 @@ function Entry({ face, shapes, time, timeZone, lines, more, scheme }: { face: Ev
       ? { className: "absolute inset-0", style: { background: `color-mix(in srgb, var(--background) ${Math.round(face.veil * 100)}%, transparent)` } }
       : face.lensFill
         ? { className: "absolute inset-0", style: { background: face.lensFill } }
-        : face.macro
-          ? { className: "absolute inset-0 border border-dashed border-foreground/25 bg-foreground/[0.04]" }
-          : (({ className, style, tone }) => ({ className: `absolute inset-0 ${className}`, style, "data-tone": tone }))(fillOf(face, scheme));
+        : (({ className, style, tone }) => ({ className: `absolute inset-0 ${className}`, style, "data-tone": tone }))(fillOf(face, scheme));
   return (
     <div className="min-w-0 pl-2" data-ghost={face.ghost ? "" : undefined}>
       <span aria-hidden {...cover} />

@@ -75,6 +75,13 @@ export function optionalNumber(tx: Tx, value: unknown, label: string): number | 
   return value;
 }
 
+/** A meeting's priority: undefined, or 1 to 4. */
+export function checkPriority(tx: Tx, priority: unknown): number | undefined {
+  const value = optionalNumber(tx, priority, "The priority");
+  if (value !== undefined && ![1, 2, 3, 4].includes(value)) tx.fail("Priority must be 1, 2, 3 or 4.");
+  return value;
+}
+
 /** Fails unless the value is undefined or true or false. */
 export function optionalBoolean(tx: Tx, value: unknown, label: string): boolean | undefined {
   if (value === undefined) return undefined;

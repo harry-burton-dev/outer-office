@@ -152,12 +152,18 @@ function liveEvent(tx: Tx, id: string) {
   return event;
 }
 
-/** Proposes a new time for an event, replacing any earlier proposal for it. */
-export const proposalMove = defineCommand("proposal.move", (tx: Tx, input: ProposalMoveInput) => {
+/** The checks every move proposal shares: a time now, an engagement, and a new start before its end. */
+function checkMove(tx: Tx, input: ProposalMoveInput): { now: string; id: string } {
   const now = requireNow(tx, input);
   const id = requireText(tx, input.event, "The engagement");
   if (!isIsoInstant(input.start) || !isIsoInstant(input.end)) tx.fail("Choose a new date and time.");
   if (input.end <= input.start) tx.fail("The meeting must end after it starts.");
+  return { now, id };
+}
+
+/** Proposes a new time for an event, replacing any earlier proposal for it. */
+export const proposalMove = defineCommand("proposal.move", (tx: Tx, input: ProposalMoveInput) => {
+  const { now, id } = checkMove(tx, input);
   const event = liveEvent(tx, id);
   if (input.start === event.start && input.end === event.end) tx.fail("That is where the meeting already is.");
   putMove(tx, now, event, input.start, input.end, "");
@@ -178,10 +184,7 @@ export type ProposalMoveGroupInput = ProposalMoveInput;
  * linked under it (5.2): one proposal each, sharing the parent's id as their group.
  */
 export const proposalMoveGroup = defineCommand("proposal.moveGroup", (tx: Tx, input: ProposalMoveGroupInput) => {
-  const now = requireNow(tx, input);
-  const id = requireText(tx, input.event, "The engagement");
-  if (!isIsoInstant(input.start) || !isIsoInstant(input.end)) tx.fail("Choose a new date and time.");
-  if (input.end <= input.start) tx.fail("The meeting must end after it starts.");
+  const { now, id } = checkMove(tx, input);
   const parent = liveEvent(tx, id);
   const shift = Date.parse(input.start) - Date.parse(parent.start ?? "");
   if (shift === 0 && Date.parse(input.end) === Date.parse(parent.end ?? "")) tx.fail("That is where the meeting already is.");

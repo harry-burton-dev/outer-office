@@ -46,7 +46,7 @@ export function Timeline({ principalId, overview = false }: { principalId: strin
     const title = face?.title ?? e.title;
     const time = `${formatTime(e.start, timezone)} to ${formatTime(e.end, timezone)}`;
     const under = collapsed?.more.get(e.id) ?? [];
-    const fill = face?.macro ? { className: "border border-dashed border-foreground/25 bg-foreground/[0.04]" } : face ? fillOf(face, scheme) : { className: "" };
+    const fill = face ? fillOf(face, scheme) : { className: "" };
     return (
       <div key={e.id} className="contents">
       <button key={e.id} type="button" title={`${title}, ${time}`} aria-label={`${title}, ${formatDay(e.start, timezone)}, ${time}`}

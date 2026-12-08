@@ -4,7 +4,7 @@ import { isInside } from "../clashes";
 import { dateIn } from "../dates";
 import type { Event } from "../selectors";
 import { OFFICE_ID } from "./office";
-import { defined, optionalBoolean, optionalNumber, optionalText, requireNow, requireText, writeLog } from "./shared";
+import { checkPriority, defined, optionalBoolean, optionalText, requireNow, requireText, writeLog } from "./shared";
 
 export type Prep = "none" | "needed" | "in-hand" | "ready";
 const PREPS: readonly Prep[] = ["none", "needed", "in-hand", "ready"];
@@ -96,12 +96,6 @@ function checkReason(tx: Tx, reason: unknown): string {
   if (reason === undefined) return "unknown";
   if (!ARCHIVE_REASONS.some((r) => r.value === reason)) tx.fail("Choose why it is archived: cancelled, declined, moved, replaced or unknown.");
   return reason as string;
-}
-
-function checkPriority(tx: Tx, priority: unknown): number | undefined {
-  const value = optionalNumber(tx, priority, "The priority");
-  if (value !== undefined && ![1, 2, 3, 4].includes(value)) tx.fail("Priority must be 1, 2, 3 or 4.");
-  return value;
 }
 
 /** A link goes one level deep, within one principal's day, and the child must sit wholly inside its parent when linked (5.2, D13). */

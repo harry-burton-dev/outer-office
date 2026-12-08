@@ -2,8 +2,8 @@
 // and the Today / previous / next bar that moves it.
 import { useMemo, useState, type ReactNode } from "react";
 import { useRecords } from "@trellis/framework";
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PrevNext, ToolbarTitle } from "@/components/event-calendar-toolbar";
 import { useApp } from "@/app/app-state";
 import { useOffice } from "@/app/frame-data";
 import { addDays, formatDay } from "@/domain/dates";
@@ -56,14 +56,8 @@ export function WeekNav({ week, children }: { week: Week; children?: ReactNode }
   return (
     <div className="flex flex-wrap items-center gap-2 border-b pb-3">
       <Button variant="outline" size="sm" onClick={() => week.setDate(today)}>Today</Button>
-      <span className="flex">
-        <Button variant="outline" size="icon-sm" className="rounded-r-none" aria-label="Previous week" onClick={() => week.setDate(addDays(week.date, -7))}><ChevronLeftIcon /></Button>
-        <Button variant="outline" size="icon-sm" className="rounded-l-none border-l-0" aria-label="Next week" onClick={() => week.setDate(addDays(week.date, 7))}><ChevronRightIcon /></Button>
-      </span>
-      <div className="flex min-w-0 flex-col">
-        <h2 className="text-base font-medium" aria-live="polite">{label}</h2>
-        {line && <p className="truncate font-mono text-xs text-muted-foreground">{line}</p>}
-      </div>
+      <PrevNext prev={{ "aria-label": "Previous week", onClick: () => week.setDate(addDays(week.date, -7)) }} next={{ "aria-label": "Next week", onClick: () => week.setDate(addDays(week.date, 7)) }} />
+      <ToolbarTitle title={label} line={line} live />
       <div className="ml-auto flex items-center gap-2">{children}{switcher}</div>
     </div>
   );

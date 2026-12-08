@@ -35,6 +35,20 @@ interface EngagementBodyProps {
   event: Event;
 }
 
+/** One labelled group of the Add menu: a template per item, with its shape. */
+function TemplateGroup({ label, templates, disabled, onPick }: { label: string; templates: readonly { id: string; name?: string; shape?: string }[]; disabled?(id: string): boolean; onPick(id: string): void }) {
+  return (
+    <DropdownMenuGroup>
+      <DropdownMenuLabel>{label}</DropdownMenuLabel>
+      {templates.map((t) => (
+        <DropdownMenuItem key={t.id} disabled={disabled?.(t.id)} onClick={() => onPick(t.id)}>
+          <ShapeIcon shape={t.shape} />{t.name}
+        </DropdownMenuItem>
+      ))}
+    </DropdownMenuGroup>
+  );
+}
+
 function AddCard({ event, onAdded }: { event: string; onAdded(id: string): void }) {
   const { now, go } = useApp();
   const add = useCommand(commands.cardAdd);
@@ -48,25 +62,11 @@ function AddCard({ event, onAdded }: { event: string; onAdded(id: string): void 
       <DropdownMenuContent className="w-56">
         {templates.length === 0 && <DropdownMenuItem onClick={() => go("templates")}>Make a template…</DropdownMenuItem>}
         {tabTemplates.length > 0 && (
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>Tabs</DropdownMenuLabel>
-            {tabTemplates.map((t) => (
-              <DropdownMenuItem key={t.id} disabled={onEvent.has(t.id)} onClick={() => { const r = apply({ now, event, tabTemplate: t.id }); if (r.ok) onAdded(r.value); }}>
-                <ShapeIcon shape={t.shape} />{t.name}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuGroup>
+          <TemplateGroup label="Tabs" templates={tabTemplates} disabled={(id) => onEvent.has(id)} onPick={(id) => { const r = apply({ now, event, tabTemplate: id }); if (r.ok) onAdded(r.value); }} />
         )}
         {tabTemplates.length > 0 && templates.length > 0 && <DropdownMenuSeparator />}
         {templates.length > 0 && (
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>Cards</DropdownMenuLabel>
-            {templates.map((t) => (
-              <DropdownMenuItem key={t.id} onClick={() => { const r = add({ now, event, template: t.id }); if (r.ok) onAdded(r.value); }}>
-                <ShapeIcon shape={t.shape} />{t.name}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuGroup>
+          <TemplateGroup label="Cards" templates={templates} onPick={(id) => { const r = add({ now, event, template: id }); if (r.ok) onAdded(r.value); }} />
         )}
       </DropdownMenuContent>
     </DropdownMenu>
