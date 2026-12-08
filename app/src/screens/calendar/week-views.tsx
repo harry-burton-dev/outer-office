@@ -61,7 +61,7 @@ export function WeekNav({ week, children }: { week: Week; children?: ReactNode }
         <Button variant="outline" size="icon-sm" className="rounded-l-none border-l-0" aria-label="Next week" onClick={() => week.setDate(addDays(week.date, 7))}><ChevronRightIcon /></Button>
       </span>
       <div className="flex min-w-0 flex-col">
-        <h2 className="text-base font-semibold" aria-live="polite">{label}</h2>
+        <h2 className="text-base font-medium" aria-live="polite">{label}</h2>
         {line && <p className="truncate font-mono text-xs text-muted-foreground">{line}</p>}
       </div>
       <div className="ml-auto flex items-center gap-2">{children}{switcher}</div>

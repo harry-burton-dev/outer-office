@@ -69,7 +69,7 @@ export function EventCalendarToolbar({
           </Button>
         </div>
         <div className="flex min-w-0 flex-col">
-          <div className="text-base font-semibold">{controller.view?.title}</div>
+          <div className="text-base font-medium">{controller.view?.title}</div>
           {subtitle && <div className="truncate font-mono text-xs text-muted-foreground">{subtitle}</div>}
         </div>
       </div>

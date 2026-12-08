@@ -23,7 +23,7 @@ export function ForwardLook({ who, days, zone }: ForwardLookProps) {
   return (
     <article className="flex flex-col gap-4" aria-label="Forward look">
       <header className="flex items-baseline justify-between gap-4">
-        <h2 className="text-xl font-semibold">{`Forward look: ${longDate(first)} to ${longDate(last)}`}</h2>
+        <h2 className="text-xl font-medium">{`Forward look: ${longDate(first)} to ${longDate(last)}`}</h2>
         <p className="text-sm text-muted-foreground">{who}</p>
       </header>
       {busy.length === 0 && <p className="border-t py-3 text-sm text-muted-foreground">Nothing in the diary.</p>}

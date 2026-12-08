@@ -77,7 +77,7 @@ export function EventFaceView({ face, shapes = [], time, timeZone = "UTC", lines
       )}
       <span className="flex min-w-0 items-start gap-1">
         {face.priority && (
-          <span data-priority={face.priority} className={face.priority === 1 ? "shrink-0 rounded-sm border-2 border-primary px-0.5 text-[0.6875rem] font-semibold" : "shrink-0 rounded-sm border border-muted-foreground/50 px-0.5 text-[0.6875rem]"}>
+          <span data-priority={face.priority} className={face.priority === 1 ? "shrink-0 rounded-sm border-2 border-primary px-0.5 text-xs font-medium" : "shrink-0 rounded-sm border border-muted-foreground/50 px-0.5 text-xs"}>
             {`P${face.priority}`}
           </span>
         )}
@@ -89,11 +89,11 @@ export function EventFaceView({ face, shapes = [], time, timeZone = "UTC", lines
           </span>
         )}
       </span>
-      {time && <span className={`truncate text-[0.6875rem] tabular-nums ${tone ? TONE_TIME[tone] : "text-foreground/75"}`}>{time}</span>}
+      {time && <span className={`truncate text-xs tabular-nums ${tone ? TONE_TIME[tone] : "text-foreground/75"}`}>{time}</span>}
       {face.children && face.children.length > 0 && (
         <ol className={face.macro ? "flex flex-col gap-0.5 pl-2" : "flex flex-col gap-px border-l border-foreground/30 pl-1"} aria-label="Linked engagements" data-linked-children="">
           {face.children.map((child) => (
-            <li key={child.id} className={face.macro ? "w-fit max-w-full truncate border border-event-linked-edge bg-background px-1.5 text-[0.6875rem]" : "truncate text-[0.6875rem]"}>
+            <li key={child.id} className={face.macro ? "w-fit max-w-full truncate border border-event-linked-edge bg-background px-1.5 text-xs" : "truncate text-xs"}>
               <span className="tabular-nums text-foreground/75">{formatTime(child.start, timeZone)}</span> {child.title}
             </li>
           ))}
@@ -102,7 +102,7 @@ export function EventFaceView({ face, shapes = [], time, timeZone = "UTC", lines
       {face.marks.length > 0 && (
         <span className="flex flex-wrap gap-1">
           {face.marks.map((mark) => (
-            <span key={mark} data-mark="" className="rounded-sm bg-background/80 px-1 text-[0.6875rem] text-muted-foreground">
+            <span key={mark} data-mark="" className="rounded-sm bg-background/80 px-1 text-xs text-muted-foreground">
               {mark}
             </span>
           ))}

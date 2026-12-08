@@ -18,7 +18,7 @@ function Picker({ principals, value, onChange }: SwitchProps) {
   const items = principals.map((p) => ({ value: p.id, label: p.code ?? p.id }));
   return (
     <Select items={items} value={value} onValueChange={(next: unknown) => typeof next === "string" && onChange(next)}>
-      <SelectTrigger aria-label={LABEL} size="sm" className="border-0 font-mono text-xs font-semibold uppercase">
+      <SelectTrigger aria-label={LABEL} size="sm" className="border-0 font-mono text-xs font-medium uppercase">
         <span aria-hidden className="size-2 shrink-0 bg-primary" />
         <SelectValue />
       </SelectTrigger>

@@ -100,7 +100,7 @@ export function DaySheet({ who, day, zone }: DaySheetProps) {
   return (
     <article className="flex flex-col gap-2 break-after-page last:break-after-auto" aria-label={longDate(day.date)} data-sheet-day={day.date}>
       <header className="flex items-baseline justify-between gap-4 pb-1">
-        <h2 className="text-xl font-semibold">{longDate(day.date)}</h2>
+        <h2 className="text-xl font-medium">{longDate(day.date)}</h2>
         <p className="text-sm text-muted-foreground">{who}</p>
       </header>
       {day.entries.length === 0 ? (

@@ -324,7 +324,7 @@ export function TemplatesScreen() {
       )}
       <section aria-label="Tabs" className="mt-4 flex flex-col gap-4">
         <div>
-          <h2 className="text-lg font-semibold">Tabs</h2>
+          <h2 className="text-base font-medium">Tabs</h2>
           <p className="text-sm text-muted-foreground">{TABS_DESCRIPTION}</p>
         </div>
         {!isViewer && <AddByName label="New tab" placeholder="New tab, e.g. Board meeting" button="Add tab" onAdd={tabRun.add} />}
