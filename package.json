@@ -20,6 +20,7 @@
     "size": "node framework/build/size-budget.js",
     "dev": "vite --config framework/build/vite.config.js",
     "harness": "vite --config app/src/testing/harness/vite.config.js",
+    "live": "vite --config app/src/testing/harness/vite.config.js --open /?app",
     "smoke": "node framework/build/smoke.js",
     "two-users": "node --test framework/build/test/stand-in-folder.test.js && node framework/build/test/two-users.js",
     "release": "node framework/build/release.js",
