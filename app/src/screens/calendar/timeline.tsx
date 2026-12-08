@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApp } from "@/app/app-state";
 import { dateIn, formatDay, formatTime } from "@/domain/dates";
 import { collisions } from "@/calendar/lanes";
-import { TONE_FILL, toneOf } from "./event-face";
+import { fillOf } from "./event-face";
 import { hourSpan, packRows, positionOf, timedOn } from "./week-model";
 import { useWeek, WeekNav, type WeekItem } from "./week-views";
 
@@ -16,7 +16,7 @@ const labelPx = (title: string) => title.length * 6.5 + 14;
 
 /** `overview`: anchors hold the meetings inside them as pills, and three or more in a half hour collapse into "+N Clashes". */
 export function Timeline({ principalId, overview = false }: { principalId: string; overview?: boolean }) {
-  const { timezone, today, openPanel } = useApp();
+  const { timezone, today, openPanel, scheme } = useApp();
   const week = useWeek(principalId, null, overview);
   /** Collapsed clashes opened inline, by the id of the meeting they collapsed under. */
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
@@ -46,14 +46,14 @@ export function Timeline({ principalId, overview = false }: { principalId: strin
     const title = face?.title ?? e.title;
     const time = `${formatTime(e.start, timezone)} to ${formatTime(e.end, timezone)}`;
     const under = collapsed?.more.get(e.id) ?? [];
-    const fill = face?.macro ? "border border-dashed border-foreground/25 bg-foreground/[0.04]" : face ? TONE_FILL[toneOf(face)] : "";
+    const fill = face?.macro ? { className: "border border-dashed border-foreground/25 bg-foreground/[0.04]" } : face ? fillOf(face, scheme) : { className: "" };
     return (
       <div key={e.id} className="contents">
       <button key={e.id} type="button" title={`${title}, ${time}`} aria-label={`${title}, ${formatDay(e.start, timezone)}, ${time}`}
         onClick={() => openPanel({ kind: "engagement", id: e.id })}
         className={`absolute inset-y-0.5 flex text-left text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${face?.children?.length ? "items-start pt-1" : "items-center"}`}
         style={{ left: `${left}%`, width: `${width}%` }}>
-        <span aria-hidden className={`absolute inset-0 ${fill}`} />
+        <span aria-hidden className={`absolute inset-0 ${fill.className}`} style={fill.style} />
         {/* The full title, running past a short bar: packRows keeps the next bar clear of it. */}
         <span className="relative whitespace-nowrap px-1.5 font-medium">{title}</span>
       </button>

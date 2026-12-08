@@ -18,7 +18,7 @@ import { formatDay, formatTime } from "@/domain/dates";
 import { daySummary } from "@/domain/day-summary";
 import { namesOf } from "@/domain/sheets";
 import { useRun } from "../tasks/use-run";
-import { TONE_FILL, toneOf } from "./event-face";
+import { fillOf } from "./event-face";
 import { LensMenu } from "./lens-menu";
 import { MoveDialog, type MoveTarget } from "./move-dialog";
 import { ProposeDialog } from "./propose-dialog";
@@ -30,7 +30,7 @@ type Dialogs = { kind: "move"; target: MoveTarget } | { kind: "propose"; day: st
 const keyOf = (c: Conflict) => c.ids.join(",");
 
 export function Triage({ principalId }: { principalId: string }) {
-  const { timezone, today, isViewer, openPanel } = useApp();
+  const { timezone, today, isViewer, openPanel, scheme } = useApp();
   const [lensId, setLensId] = useState<string | null>(null);
   const week = useWeek(principalId, lensId);
   const events = useRecords("events");
@@ -65,7 +65,7 @@ export function Triage({ principalId }: { principalId: string }) {
       <button key={e.id} type="button" onClick={() => openPanel({ kind: "engagement", id: e.id })}
         className="grid w-full grid-cols-[7.5rem_1fr_auto] items-center gap-3 border-b px-3 py-2 text-left text-sm outline-none last:border-b-0 hover:bg-foreground/5 focus-visible:ring-3 focus-visible:ring-ring/50">
         <span className="flex items-center gap-2 tabular-nums text-muted-foreground">
-          <span aria-hidden className={`size-2.5 shrink-0 ${face ? TONE_FILL[toneOf(face)] : ""}`} />
+          <span aria-hidden className={`size-2.5 shrink-0 ${face ? fillOf(face, scheme).className : ""}`} style={face ? fillOf(face, scheme).style : undefined} />
           {clock(e.start, e.end)}
         </span>
         <span className="min-w-0 truncate font-medium">{face?.lensText ?? face?.title ?? e.title}</span>

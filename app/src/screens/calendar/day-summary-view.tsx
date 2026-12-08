@@ -31,7 +31,7 @@ export function summaryItems(s: DaySummary): Item[] {
 
 const CLASH_KEYS = new Set(["hard", "soft", "away"]);
 
-/** With onClashes, each clash count is a button that opens the clash wizard for the day (OUT-85). */
+/** With onClashes, each clash count is a button that opens Triage (OUT-85). */
 export function DaySummaryView({ summary, onClashes }: { summary: DaySummary; onClashes?: () => void }) {
   if (!hasWarnings(summary)) return null;
   const items = summaryItems(summary);
@@ -51,9 +51,9 @@ export function DaySummaryView({ summary, onClashes }: { summary: DaySummary; on
               <button
                 type="button"
                 className="flex items-center gap-0.5 rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-                title={`${item.label}: open the clash wizard`}
+                title={`${item.label}: open Triage`}
                 onClick={(e) => { e.stopPropagation(); onClashes(); }}
-                data-open-wizard=""
+                data-open-triage=""
               >
                 {content}
               </button>

@@ -32,7 +32,7 @@ test("navigating from the sidebar changes the screen and marks the item active",
 test("the principal's screens are sub-tabs of Calendar, which stays marked in the sidebar", async () => {
   await renderApp({ seed: (s) => { s.principal("PRINCIPAL-A"); s.ackPrivacy(); }, children: <><AppFrame /><AppProbe /></> });
   expect(within(nav()).queryByRole("button", { name: "Log" })).toBeNull();
-  expect(subTabs()).toEqual(["Calendar", "Schedule Update", "Series", "Import", "Log", "Print"]);
+  expect(subTabs()).toEqual(["Calendar", "Triage", "Schedule Update", "Series", "Import", "Log", "Print"]);
   fireEvent.click(subTab("Log"));
   expect(probe().screen).toBe("log");
   expect(heading("Log")).toBeTruthy();

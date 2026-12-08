@@ -3,18 +3,16 @@
 // not yet in Outlook), down is the graveyard (gone from Outlook, or archived).
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRecords } from "@trellis/framework";
-import { FunnelIcon, PlusIcon } from "lucide-react";
+import { PlusIcon } from "lucide-react";
 import { collisions, lanes, splitDays, type Lane } from "@/calendar/lanes";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { DiaryCalendar, viewRange, type DiaryEvent, type DiaryView } from "@/calendar/diary-calendar";
-import { Badge } from "@/components/ui/badge";
+import { DiaryCalendar, type DiaryEvent, type DiaryView } from "@/calendar/diary-calendar";
 import { Button } from "@/components/ui/button";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { Dialog } from "@/components/ui/dialog";
 import { useApp } from "@/app/app-state";
 import { useOffice } from "@/app/frame-data";
-import { addDays, formatDay, formatTime, instantIn } from "@/domain/dates";
-import { wizardClashes } from "@/domain/clash-wizard";
+import { formatDay, formatTime } from "@/domain/dates";
 import { commands } from "@/domain/commands";
 import { ARCHIVE_REASONS } from "@/domain/commands/overlay";
 import type { NewMeeting } from "@/domain/commands/proposals";
@@ -23,20 +21,22 @@ import { TagMenu } from "@/tags/tag-menu";
 import { useRun } from "../tasks/use-run";
 import { DEFAULT_DAY_END, DEFAULT_DAY_START, diaryData, eventIdOf, newId, proposalIdOf, titleOf, type EventFace, type Layer, type Proposal } from "./calendar-data";
 import { useChrome } from "./chrome";
-import { CLASH_LABELS, EventFaceView, TONE_FILL, toneOf, type CardShape, type TitleLines } from "./event-face";
+import { CLASH_LABELS, EventFaceView, fillOf, isRoutine, type CardShape, type TitleLines } from "./event-face";
+import type { SchemeId } from "@/domain/schemes";
 import { cardFieldsOf, cardsOn, isComplete, progressOf, valuesOf } from "@/domain/cards";
 import { LayerSwitch } from "./layer-switch";
 import { LensMenu } from "./lens-menu";
 import { MoveDialog, proposedRows, type MoveTarget } from "./move-dialog";
 import { ProposeDialog } from "./propose-dialog";
-import { ClashWizard } from "./clash-wizard";
+import { FilterMenu } from "./filter-menu";
+import { filterOptions, matches, placeOf, type FilterFacts } from "./filter-model";
 import { HoverCard, hoverLines } from "./hover-card";
 import { DaySummaryView } from "./day-summary-view";
 import { clashes, clashesByEvent } from "@/domain/clashes";
 import { daySummary } from "@/domain/day-summary";
 
 /** What fills a meeting: the right-click target over all of it, a lens's fill, a ghost's dashes or the slider's veil. */
-function Entry({ face, shapes, time, timeZone, lines, more }: { face: EventFace; shapes?: readonly CardShape[]; time?: string; timeZone?: string; lines?: TitleLines; more?: ReactNode }) {
+function Entry({ face, shapes, time, timeZone, lines, more, scheme }: { face: EventFace; shapes?: readonly CardShape[]; time?: string; timeZone?: string; lines?: TitleLines; more?: ReactNode; scheme: SchemeId }) {
   const cover = face.ghost
     ? { className: "absolute inset-0 rounded-[inherit] border border-dashed border-foreground/40 bg-background/80 [background-image:repeating-linear-gradient(135deg,transparent_0_6px,color-mix(in_srgb,var(--foreground)_5%,transparent)_6px_7px)]" }
     : face.veil
@@ -45,14 +45,14 @@ function Entry({ face, shapes, time, timeZone, lines, more }: { face: EventFace;
         ? { className: "absolute inset-0", style: { background: face.lensFill } }
         : face.macro
           ? { className: "absolute inset-0 border border-dashed border-foreground/25 bg-foreground/[0.04]" }
-          : { className: `absolute inset-0 ${TONE_FILL[toneOf(face)]}`, "data-tone": toneOf(face) };
+          : (({ className, style, tone }) => ({ className: `absolute inset-0 ${className}`, style, "data-tone": tone }))(fillOf(face, scheme));
   return (
     <div className="min-w-0 pl-2" data-ghost={face.ghost ? "" : undefined}>
       <span aria-hidden {...cover} />
       {/* Rack focus: no colour stripe; the tone carries the weight, and tags show as dots. Ghosts, veils and lenses keep it. */}
       {(face.ghost || face.veil || face.lensFill) && <span aria-hidden className="absolute inset-y-1 left-1 w-[3px] rounded-full bg-(--fc-event-color)" />}
       <div className={face.ghost ? "relative min-w-0 text-muted-foreground" : "relative min-w-0"} style={face.veil ? { opacity: 1 - face.veil * 0.8 } : undefined}>
-        <EventFaceView face={face} shapes={shapes} time={time} timeZone={timeZone} lines={lines} />
+        <EventFaceView face={face} shapes={shapes} time={time} timeZone={timeZone} lines={lines} scheme={scheme} />
         {more}
       </div>
     </div>
@@ -116,7 +116,7 @@ function LiveAlpha({ value, onChange }: { value: number; onChange(value: number)
   );
 }
 
-type Dialogs = { kind: "move"; target: MoveTarget; suggest?: boolean } | { kind: "propose"; day: string; editing?: Proposal } | { kind: "wizard"; from: string; to: string } | null;
+type Dialogs = { kind: "move"; target: MoveTarget; suggest?: boolean } | { kind: "propose"; day: string; editing?: Proposal } | null;
 
 /** The last drag or keyboard move, so Ctrl+Z can take it back: the entry, what it was called, where it went, and the proposal it replaced. */
 interface LastMove {
@@ -136,7 +136,7 @@ const typing = (target: EventTarget | null): boolean =>
 
 /** `overview`: anchors hold the meetings inside them, and three or more in a half hour collapse into "+N Clashes". */
 export function Diary({ principalId, overview = false }: { principalId: string; overview?: boolean }) {
-  const { timezone, today, now, isViewer, openPanel } = useApp();
+  const { timezone, today, now, isViewer, openPanel, go, scheme } = useApp();
   const chrome = useChrome();
   const office = useOffice();
   const events = useRecords("events");
@@ -169,7 +169,7 @@ export function Diary({ principalId, overview = false }: { principalId: string; 
   const dismiss = useRun(commands.suggestionDismiss);
   const suggestions = useRecords("suggestions");
   const [lastMove, setLastMove] = useState<LastMove | null>(null);
-  const [onlyClashes, setOnlyClashes] = useState(false);
+  const [filter, setFilter] = useState<ReadonlySet<string>>(new Set());
   /** The entry with keyboard focus, whose hover card follows it. Hover itself is each card's own state. */
   const [cardFor, setCardFor] = useState<string | undefined>(undefined);
   const [lastSuggestion, setLastSuggestion] = useState<{ title: string; start: string } | null>(null);
@@ -218,7 +218,7 @@ export function Diary({ principalId, overview = false }: { principalId: string; 
       date: day, zone: timezone, principal: principalId, events, overlays, clashes: liveClashes,
       dayStart: office?.dayStart || DEFAULT_DAY_START, dayEnd: office?.dayEnd || DEFAULT_DAY_END,
       longRunHours: office?.longRunHours, placeChangeMinutes: office?.placeChangeMinutes,
-    })} onClashes={() => setDialog({ kind: "wizard", from: instantIn(day, "00:00", timezone), to: instantIn(addDays(day, 1), "00:00", timezone) })} />
+    })} onClashes={() => go("triage")} />
   );
 
   const overlayOf = (id: string) => overlays.find((o) => !o._deleted && o.event === id);
@@ -246,7 +246,7 @@ export function Diary({ principalId, overview = false }: { principalId: string; 
       // A proposed new meeting: no tags or panel until it is in Outlook.
       return (
         <ContextMenu>
-          <ContextMenuTrigger render={<div className="min-w-0"><Entry face={face} time={time} lines={lines} /></div>} />
+          <ContextMenuTrigger render={<div className="min-w-0"><Entry face={face} time={time} lines={lines} scheme={scheme} /></div>} />
           {!isViewer && (
             <ContextMenuContent>
               <ContextMenuItem onClick={() => editNew(pid)}>Change…</ContextMenuItem>
@@ -295,7 +295,7 @@ export function Diary({ principalId, overview = false }: { principalId: string; 
       <TagMenu target="event" id={id} own={face.ownTags} onOpen={open} actions={actions}>
         <div className="min-w-0">
           <HoverCard lines={() => hoverLines(face, drawnAt(id, event), events, shapesOf(id), timezone)} focused={cardFor === event.id}>
-            <div className="min-w-0"><Entry face={face} shapes={shapesOf(id)} time={time} timeZone={timezone} lines={lines} more={overview ? <ClashDrawer more={clashesUnder(event.id)} onOpen={onEventClick} /> : <MoreMenu more={moreOf(event.id)} onOpen={onEventClick} />} /></div>
+            <div className="min-w-0"><Entry face={face} shapes={shapesOf(id)} time={time} timeZone={timezone} lines={lines} scheme={scheme} more={overview ? <ClashDrawer more={clashesUnder(event.id)} onOpen={onEventClick} /> : <MoreMenu more={moreOf(event.id)} onOpen={onEventClick} />} /></div>
           </HoverCard>
         </div>
       </TagMenu>
@@ -429,15 +429,26 @@ export function Diary({ principalId, overview = false }: { principalId: string; 
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  // The unquiet clashes in the range shown, for the toolbar's count and the wizard.
-  const shownRange = useMemo(() => {
-    const { first, end } = viewRange(view, date);
-    return { from: instantIn(first, "00:00", timezone), to: instantIn(end, "00:00", timezone) };
-  }, [view, date, timezone]);
-  const clashCount = useMemo(
-    () => wizardClashes({ events: events.filter((e) => !e._deleted), overlays: overlays.filter((o) => !o._deleted), zone: timezone }, principalId, shownRange.from, shownRange.to).length,
-    [events, overlays, timezone, principalId, shownRange],
-  );
+  // The filter: what it knows of each meeting shown, and which options are on.
+  const options = useMemo(() => filterOptions(tags.filter((t) => !t._deleted)), [tags]);
+  const factsOf = (shownId: string): FilterFacts => {
+    const face = data.faces.get(shownId);
+    const id = eventIdOf(shownId);
+    const event = events.find((e) => e.id === id);
+    const overlay = overlayOf(id);
+    return {
+      clash: face?.clash?.severity,
+      hold: face?.hold === true,
+      routine: face ? isRoutine(face) : false,
+      proposal: proposalIdOf(shownId) !== undefined || face?.proposed === true || face?.ghost === true,
+      quiet: overlay?.quiet === true,
+      priority: overlay?.priority ?? 4,
+      tags: face?.tags.map((t) => t.id) ?? [],
+      place: event?.masked === true ? "none" : placeOf(event?.location),
+      prepNeeded: overlay?.prep === "needed",
+      cardsIncomplete: shapesOf(id).some((c) => !c.complete),
+    };
+  };
 
   const propose = () => {
     setLayer("proposed");
@@ -447,7 +458,7 @@ export function Diary({ principalId, overview = false }: { principalId: string; 
   return (
     <>
       <DiaryCalendar
-        events={onlyClashes ? shownEvents.filter((e) => data.faces.get(e.id)?.clash) : shownEvents}
+        events={filter.size ? shownEvents.filter((e) => matches(factsOf(e.id), filter, options)) : shownEvents}
         view={view}
         date={date}
         timeZone={timezone}
@@ -467,12 +478,7 @@ export function Diary({ principalId, overview = false }: { principalId: string; 
         toolbarExtra={
           <>
             {!isViewer && <Button size="sm" onClick={propose}><PlusIcon />Propose</Button>}
-            {(clashCount > 0 || onlyClashes) && (
-              <span className="inline-flex">
-                <Button variant={onlyClashes ? "secondary" : "outline"} size="sm" className="rounded-r-none" aria-pressed={onlyClashes} onClick={() => setOnlyClashes(!onlyClashes)}><FunnelIcon />Only clashes</Button>
-                <Button variant="outline" size="sm" className="rounded-l-none border-l-0" disabled={clashCount === 0} onClick={() => setDialog({ kind: "wizard", ...shownRange })} data-clash-count="">Clashes <Badge variant="outline" className="border-destructive/60 font-mono text-destructive">{clashCount}</Badge></Button>
-              </span>
-            )}
+            <FilterMenu options={options} chosen={filter} onChange={setFilter} />
             {layer === "proposed" && <LiveAlpha value={liveAlpha} onChange={setLiveAlpha} />}
             <LensMenu value={lensId} onChange={setLensId} />
             <LayerSwitch value={layer} onChange={setLayer} />
@@ -482,7 +488,6 @@ export function Diary({ principalId, overview = false }: { principalId: string; 
       />
       <Dialog open={dialog !== null} onOpenChange={(next) => !next && setDialog(null)}>
         {dialog?.kind === "move" && <MoveDialog target={dialog.target} timeZone={timezone} suggest={dialog.suggest} onDone={() => setDialog(null)} />}
-        {dialog?.kind === "wizard" && <ClashWizard principal={principalId} from={dialog.from} to={dialog.to} suggest={isViewer} onDone={() => setDialog(null)} />}
         {dialog?.kind === "propose" && (
           <ProposeDialog principal={principalId} timeZone={timezone} day={dialog.day} editing={dialog.editing} onDone={() => setDialog(null)} />
         )}

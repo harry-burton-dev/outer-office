@@ -1,8 +1,10 @@
 // What sits inside one diary event: the subject, then its tags and up to two small marks.
+import type { CSSProperties } from "react";
 import { ShapeIcon } from "@/cards/shape-icon";
 import { TagDot } from "@/tags/tag-dot";
 import { formatTime } from "@/domain/dates";
 import type { ClashSeverity } from "@/domain/clashes";
+import type { SchemeId } from "@/domain/schemes";
 import { MASKED_TITLE, type EventFace } from "./calendar-data";
 
 /** How each clash severity reads, for the edge's label and the hover text. */
@@ -17,8 +19,9 @@ export const CLASH_LABELS: Record<ClashSeverity, string> = { hard: "Clash", soft
  */
 export type Tone = "clash" | "routine" | "firm";
 const ROUTINE_TITLE = /^\s*(reading|prep|admin|focus|personal|travel time)\b/i;
-export const toneOf = (face: EventFace): Tone =>
-  face.clash?.severity === "hard" ? "clash" : face.hold || face.title === MASKED_TITLE || ROUTINE_TITLE.test(face.title) ? "routine" : "firm";
+/** A hold, a private block, or reading, prep or admin time. */
+export const isRoutine = (face: EventFace): boolean => face.hold === true || face.title === MASKED_TITLE || ROUTINE_TITLE.test(face.title);
+export const toneOf = (face: EventFace): Tone => face.clash?.severity === "hard" ? "clash" : isRoutine(face) ? "routine" : "firm";
 const HATCH = "[background-image:repeating-linear-gradient(135deg,transparent_0_5px,rgba(248,81,73,0.22)_5px_7px)]";
 /** The surface drawn over the meeting's block. Dark values are the brief's; light ones keep the same order of emphasis. */
 export const TONE_FILL: Record<Tone, string> = {
@@ -26,6 +29,18 @@ export const TONE_FILL: Record<Tone, string> = {
   routine: "border border-black/[0.06] dark:border-white/[0.06] bg-[#F1F3F5] dark:bg-[#1C1F24]",
   firm: "border border-[#2563EB]/30 dark:border-[rgba(56,189,248,0.35)] border-t-2 border-t-[#2563EB] dark:border-t-[#38BDF8] bg-white dark:bg-[#2B3544]",
 };
+/** The surface drawn over a meeting's block in a colour scheme: Rack Focus by tone, Default by its first tag's colour. */
+export function fillOf(face: EventFace, scheme: SchemeId): { className: string; style?: CSSProperties; tone?: Tone } {
+  if (scheme === "rack") {
+    const tone = toneOf(face);
+    return { className: TONE_FILL[tone], tone };
+  }
+  const colour = face.tags[0]?.colour || "var(--muted-foreground)";
+  return {
+    className: `border ${face.clash?.severity === "hard" ? HATCH : ""}`,
+    style: { backgroundColor: `color-mix(in srgb, ${colour} 16%, var(--background))`, borderColor: `color-mix(in srgb, ${colour} 40%, transparent)`, borderLeft: `3px solid ${colour}` },
+  };
+}
 const TONE_TITLE: Record<Tone, string> = { clash: "text-red-800 dark:text-[#F8FAFC]", routine: "text-[#57606A] dark:text-[#7D8590]", firm: "text-slate-900 dark:text-[#F8FAFC]" };
 const TONE_TIME: Record<Tone, string> = { clash: "text-red-800 dark:text-[#FF7B72]", routine: "text-[#57606A] dark:text-[#7D8590]", firm: "text-slate-600 dark:text-[#7DD3FC]" };
 
@@ -45,14 +60,16 @@ export interface EventFaceViewProps {
   timeZone?: string;
   /** How many lines the title may wrap onto, by the meeting's height; 1 cuts it short with an ellipsis. */
   lines?: TitleLines;
+  /** The colour scheme: under Rack Focus the title and time take the meeting's tone. */
+  scheme?: SchemeId;
 }
 
 export type TitleLines = 1 | 2 | 3;
 const CLAMP: Record<TitleLines, string> = { 1: "truncate", 2: "line-clamp-2 hyphens-auto", 3: "line-clamp-3 hyphens-auto" };
 
-export function EventFaceView({ face, shapes = [], time, timeZone = "UTC", lines = 1 }: EventFaceViewProps) {
-  // A lens or a ghost speaks for itself; otherwise the title and time take the meeting's tone.
-  const tone = face.lensFill || face.ghost ? undefined : toneOf(face);
+export function EventFaceView({ face, shapes = [], time, timeZone = "UTC", lines = 1, scheme = "default" }: EventFaceViewProps) {
+  // A lens or a ghost speaks for itself; otherwise, under Rack Focus, the title and time take the meeting's tone.
+  const tone = face.lensFill || face.ghost || scheme !== "rack" ? undefined : toneOf(face);
   return (
     <div className="flex min-w-0 flex-col gap-0.5 overflow-hidden text-xs" data-event-face="">
       {face.clash && (

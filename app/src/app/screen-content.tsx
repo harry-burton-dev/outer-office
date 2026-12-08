@@ -1,6 +1,7 @@
 // The content area: the current screen, or the no-principals empty state for
 // the screens that follow the principal switch.
 import { CalendarScreen } from "@/screens/calendar-screen";
+import { Triage } from "@/screens/calendar/triage";
 import { HomeScreen } from "@/screens/home-screen";
 import { ImportScreen } from "@/screens/import-screen";
 import { LogScreen } from "@/screens/log-screen";
@@ -27,6 +28,7 @@ type PrincipalTab = Exclude<Screen, TaskScreen | "tags" | "templates" | "stats" 
 /** The Calendar's sub-tabs: everything about the chosen principal's diary. */
 export const PRINCIPAL_TABS: readonly { screen: PrincipalTab; label: string }[] = [
   { screen: "calendar", label: "Calendar" },
+  { screen: "triage", label: "Triage" },
   { screen: "schedule", label: "Schedule Update" },
   { screen: "series", label: "Series" },
   { screen: "import", label: "Import" },
@@ -59,6 +61,7 @@ function PrincipalTabContent({ screen, principalId }: { screen: PrincipalTab; pr
   if (screen === "log") return <LogScreen />;
   if (screen === "series") return <SeriesScreen />;
   if (screen === "print") return <PrintScreen key={principalId} principalId={principalId} />;
+  if (screen === "triage") return <><h1 className="sr-only">Triage</h1><Triage key={principalId} principalId={principalId} /></>;
   if (screen === "schedule") return <ScheduleScreen key={principalId} principalId={principalId} />;
   return <CalendarScreen />;
 }

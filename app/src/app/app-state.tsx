@@ -5,11 +5,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useRecord, useRecords, useSession } from "@trellis/framework";
 import { OFFICE_ID } from "@/domain/commands";
 import { todayIn } from "@/domain/dates";
+import { DEFAULT_SCHEME, type SchemeId } from "@/domain/schemes";
 import { isViewer as isViewerIn } from "@/domain/selectors";
 import { DiaryInboxProvider } from "@/automate/diary-inbox-state";
 import { resolvePrincipal, useActivePrincipals } from "./principals";
 
-export type Screen = "home" | "calendar" | "schedule" | "series" | "import" | "log" | "print" | "inbox" | "today" | "project" | "bin" | "tags" | "templates" | "stats" | "automate" | "alerts";
+export type Screen = "home" | "calendar" | "triage" | "schedule" | "series" | "import" | "log" | "print" | "inbox" | "today" | "project" | "bin" | "tags" | "templates" | "stats" | "automate" | "alerts";
 export type Panel =
   | { kind: "engagement"; id: string }
   | { kind: "task"; id: string }
@@ -38,6 +39,9 @@ export interface AppContextValue {
   now: string;
   /** YYYY-MM-DD in the office zone. */
   today: string;
+  /** The diary's colour scheme, shared by its views; one is always set. */
+  scheme: SchemeId;
+  setScheme(scheme: SchemeId): void;
 }
 
 export const DEFAULT_TIMEZONE = "Europe/London";
@@ -89,6 +93,7 @@ export function AppProvider({ children }: { children: ReactNode }): ReactElement
   const people = useRecords("people");
   const principals = useActivePrincipals();
   const [chosen, setChosen] = useState<string | null>(null);
+  const [scheme, setScheme] = useState<SchemeId>(DEFAULT_SCHEME);
   const navigation = useNavigation();
   const timezone = useTimezone();
   const now = useNow();
@@ -96,8 +101,8 @@ export function AppProvider({ children }: { children: ReactNode }): ReactElement
   const isViewer = isViewerIn(people, user.id);
 
   const value = useMemo<AppContextValue>(
-    () => ({ ...navigation, principalId, choosePrincipal: setChosen, userId: user.id, isViewer, timezone, now, today: todayIn(timezone, now) }),
-    [navigation, principalId, user.id, isViewer, timezone, now],
+    () => ({ ...navigation, principalId, choosePrincipal: setChosen, userId: user.id, isViewer, timezone, now, today: todayIn(timezone, now), scheme, setScheme }),
+    [navigation, principalId, user.id, isViewer, timezone, now, scheme],
   );
   return (
     <AppContext.Provider value={value}>

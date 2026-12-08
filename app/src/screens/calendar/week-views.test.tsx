@@ -1,10 +1,12 @@
-// The Calendar's Timeline and Triage views: switched to from the header. Triage
-// brackets a clash and its inspector's fixes write the office's overlay only.
+// The Calendar's Timeline view, switched to from the header, and the Triage tab
+// in the top bar. Triage brackets a clash and its inspector's fixes write the
+// office's overlay only.
 import { afterEach, describe, expect, test } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { importApply } from "@/domain/commands";
 import { AppProbe, cleanupApp, NOW, probe, renderApp, type Seeder } from "@/app/testing/render-app";
 import { idOf, rows } from "@/domain/commands/testing/world";
+import { AppFrame } from "@/app/app-frame";
 import { CalendarScreen } from "../calendar-screen";
 
 afterEach(cleanupApp);
@@ -26,6 +28,13 @@ const seed = (s: Seeder) => {
   s.principal("PRINCIPAL-A");
   s.run(importApply, { now: NOW, principal: rows(s.device, "principals")[0]!.id, file: "a.ics", diff: DIFF });
 };
+/** The app on the Triage tab. */
+async function openTriage() {
+  const app = await renderApp({ seed, children: <><AppFrame /><AppProbe /></> });
+  fireEvent.click(within(screen.getByRole("tablist", { name: "Calendar" })).getByRole("tab", { name: "Triage" }));
+  expect(probe().screen).toBe("triage");
+  return app;
+}
 const view = (name: string) => fireEvent.click(within(screen.getByRole("group", { name: "View" })).getByRole("button", { name }));
 
 describe("timeline view", () => {
@@ -59,8 +68,7 @@ describe("overview", () => {
 
 describe("triage view", () => {
   test("brackets the clash, shows the overlap and attendees, and Keep A sets B quiet", async () => {
-    const app = await renderApp({ seed, children: <><CalendarScreen /><AppProbe /></> });
-    view("Triage");
+    const app = await openTriage();
     const conflict = screen.getByRole("group", { name: "Conflict 09:30–10:00" });
     expect(within(conflict).getByText("Board pre-meet")).toBeTruthy();
     expect(within(conflict).getByText("Roundtable")).toBeTruthy();
@@ -75,8 +83,7 @@ describe("triage view", () => {
   });
 
   test("Convert B to hold has the office treat B as a hold; the clash turns soft and stays", async () => {
-    const app = await renderApp({ seed, children: <><CalendarScreen /><AppProbe /></> });
-    view("Triage");
+    const app = await openTriage();
     fireEvent.click(screen.getByRole("button", { name: "Convert B to hold" }));
     const principal = rows(app.device, "principals")[0]!.id;
     const b = idOf(app.device, "event", principal, "b");

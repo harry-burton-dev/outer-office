@@ -1,5 +1,5 @@
 // The diary for the chosen principal: day and week, read-only; the week as a
-// timeline or a triage stream for clearing clashes; or the same meetings as a list
+// timeline (Triage has its own tab); or the same meetings as a list
 // to search, filter and sort. Clicking an event opens the
 // engagement panel. Each view's toolbar names the principal and the latest
 // import under its dates, and ends with the view switcher; with no events at all
@@ -18,10 +18,9 @@ import { ChromeContext } from "./calendar/chrome";
 import { Diary } from "./calendar/diary";
 import { EventList } from "./calendar/event-list";
 import { Timeline } from "./calendar/timeline";
-import { Triage } from "./calendar/triage";
 
-type View = "diary" | "timeline" | "triage" | "list";
-const VIEWS: readonly View[] = ["diary", "timeline", "triage", "list"];
+type View = "diary" | "timeline" | "list";
+const VIEWS: readonly View[] = ["diary", "timeline", "list"];
 
 const TITLE = "Calendar";
 
@@ -58,7 +57,6 @@ export function CalendarScreen() {
     <ToggleGroup aria-label="View" variant="outline" size="sm" spacing={0} value={[view]} onValueChange={(next: unknown[]) => VIEWS.includes(next[0] as View) && setView(next[0] as View)}>
       <ToggleGroupItem value="diary" className={SELECTED}>Diary</ToggleGroupItem>
       <ToggleGroupItem value="timeline" className={SELECTED}>Timeline</ToggleGroupItem>
-      <ToggleGroupItem value="triage" className={SELECTED}>Triage</ToggleGroupItem>
       <ToggleGroupItem value="list" className={SELECTED}>List</ToggleGroupItem>
     </ToggleGroup>
     </div>
@@ -70,7 +68,6 @@ export function CalendarScreen() {
       {!any ? <>{line && <p className="pb-4 text-sm text-muted-foreground">{line}</p>}<NoCalendar /></>
         : view === "list" ? <EventList key={principalId} principalId={principalId} />
         : view === "timeline" ? <Timeline key={principalId} principalId={principalId} overview={overview} />
-        : view === "triage" ? <Triage key={principalId} principalId={principalId} />
         : <Diary principalId={principalId} overview={overview} />}
       </ChromeContext>
     </div>
