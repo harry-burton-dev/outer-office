@@ -36,9 +36,9 @@ export type ApplyOutcome =
 export function heldBack(diff: ImportDiff): string | null {
   // A series re-key the app can't pair safely (D9).
   const unclear = (diff.rekeys ?? []).filter((r) => r.ambiguous).map((r) => `"${r.subject}"`);
-  if (unclear.length > 0) return `${SHAPE_REASON}: ${unclear.join(", ")}. Import an .ics file to review it`;
+  if (unclear.length > 0) return `${SHAPE_REASON}: ${unclear.join(", ")}. Review it on the Import screen`;
   if (marksMostGone(diff)) {
-    return `it would mark ${diff.gone.length} of ${storedInRange(diff)} events gone, so it was held back. If they really are gone, import an .ics file and confirm`;
+    return `it would mark ${diff.gone.length} of ${storedInRange(diff)} events gone, so it was held back. Review it on the Import screen: you can apply it there as the new baseline`;
   }
   return null;
 }

@@ -6,7 +6,8 @@ import { afterEach, describe, expect, test } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { AppFrame } from "@/app/app-frame";
 import { cleanupApp, renderApp, type Seeder } from "@/app/testing/render-app";
-import { rows } from "@/domain/commands/testing/world";
+import { NOW, rows } from "@/domain/commands/testing/world";
+import { commands } from "@/domain/commands";
 import { MAIN_PAYLOAD, MAIN_PAYLOAD_EVENTS } from "@/import/fixtures/diary-payload";
 import { UID } from "@/import/fixtures/outlook-ics";
 import type { DiaryEvent } from "@/import/parse-automate";
@@ -123,6 +124,33 @@ describe("diary sync", () => {
     const refused = (await screen.findAllByTestId("update")).find((u) => /^Diary file can't be used/.test(u.textContent ?? ""));
     fireEvent.click(within(refused!).getByRole("button", { name: "Open" }));
     expect(screen.getByRole("alert").textContent).toMatch(/would mark \d+ of \d+ events gone, so it was held back/);
+
+    // The Import screen reviews it, and once confirmed applies it as the new baseline and uses up its file.
+    fireEvent.click(screen.getByRole("button", { name: "Review this update" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Yes, mark \d+ events gone$/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Apply/ }));
+    expect(screen.getByRole("status").textContent).toBe("Applied the diary update.");
+    expect(rows(app.device, "events").filter((e) => e.gone === true).length).toBeGreaterThan(3);
+    await app.tick();
+    expect(files.files.has(HELD)).toBe(false);
+  });
+
+  test("meetings that come back with new Outlook IDs keep their office data, and the run isn't held back", async () => {
+    const files = inbox();
+    const app = await renderApp({ seed: seed(true), plainFiles: files, children: <AppFrame /> });
+    await app.tick();
+    const lunch = rows(app.device, "events").find((e) => e.uid === UID.lunch)!;
+    app.seed.run(commands.overlaySet, { now: NOW, event: lunch.id, flagged: true, notes: "Book the room" });
+    // The same diary, but every single meeting has a new ID (series keep theirs).
+    const renamed = MAIN_PAYLOAD_EVENTS.map((e) => (e.seriesMasterId ? e : { ...e, iCalUId: `new-${e.iCalUId}` }));
+    await files.write(`${A}/20261019T213000Z.json`, graphFile(payloadOf(renamed)));
+    await app.tick();
+    const stored = rows(app.device, "events");
+    const newLunch = stored.find((e) => e.uid === `new-${UID.lunch}`)!;
+    expect(rows(app.device, "overlays").find((o) => o.event === newLunch.id && !o._deleted)).toMatchObject({ flagged: true, notes: "Book the room" });
+    expect(rows(app.device, "log").some((r) => /meetings came back with new Outlook IDs/.test(r.note ?? ""))).toBe(true);
+    await app.tick();
+    expect(files.files.has(`${A}/20261019T213000Z.json`)).toBe(false);
   });
 
   test("an unusable file shows in Needs action and on Import with the reason", async () => {

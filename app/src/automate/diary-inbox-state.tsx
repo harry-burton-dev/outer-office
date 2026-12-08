@@ -96,7 +96,8 @@ export function DiaryInboxProvider({ canApply, timeZone, now, children }: DiaryI
   const shown = useMemo(
     () => entries.map((e): InboxEntry => {
       const reason = e.ok ? refused.get(e.update.path) : undefined;
-      return e.ok && reason !== undefined ? { ok: false, principal: e.update.principal, path: e.update.path, reason } : e;
+      // A held-back update keeps its payload, so the Import screen can review it and apply it as a person.
+      return e.ok && reason !== undefined ? { ok: false, principal: e.update.principal, path: e.update.path, reason, update: e.update } : e;
     }),
     [entries, refused],
   );

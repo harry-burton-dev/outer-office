@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
-import { findRekeys } from "./rekey";
+import { findRekeys, NEW_IDS } from "./rekey";
 import type { ImportedEvent, StoredEvent } from "./types";
 
 const at = (start: string, seriesId = "s1"): ImportedEvent => ({
@@ -27,5 +27,22 @@ describe("findRekeys", () => {
     expect(findRekeys({ gone: [stored(weeks[0]!, "s1")], added: [at(anHourLater(weeks[0]!), "s2")] })).toEqual([]);
     const single = { ...at(anHourLater(weeks[0]!)), recurrenceId: "", seriesId: "" };
     expect(findRekeys({ gone: [stored(weeks[0]!)], added: [single] })).toEqual([]);
+  });
+});
+
+describe("meetings with new keys", () => {
+  const single = (uid: string, start: string, subject = "Board"): ImportedEvent => ({ ...at(start, ""), uid, recurrenceId: "", kind: "single", seriesId: "", subject, end: anHourLater(start) });
+  const kept = (e: ImportedEvent): StoredEvent => ({ ...e, id: e.uid, principal: "p", gone: false, moves: 0 });
+
+  test("a gone meeting pairs with an added one of the same subject, start and end, one to one", () => {
+    const [r] = findRekeys({ gone: [kept(single("old", weeks[0]!))], added: [single("new", weeks[0]!)] });
+    expect(r).toMatchObject({ seriesId: NEW_IDS, ambiguous: false });
+    expect(r!.pairs.map((p) => [p.from.uid, p.to.uid])).toEqual([["old", "new"]]);
+  });
+
+  test("two meetings alike, or a different time or subject, are not paired", () => {
+    expect(findRekeys({ gone: [kept(single("a", weeks[0]!)), kept(single("b", weeks[0]!))], added: [single("n", weeks[0]!)] })).toEqual([]);
+    expect(findRekeys({ gone: [kept(single("a", weeks[0]!))], added: [single("n", weeks[1]!)] })).toEqual([]);
+    expect(findRekeys({ gone: [kept(single("a", weeks[0]!))], added: [single("n", weeks[0]!, "Other")] })).toEqual([]);
   });
 });

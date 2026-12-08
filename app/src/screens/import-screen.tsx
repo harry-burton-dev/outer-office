@@ -17,7 +17,7 @@ interface ImportStepsProps {
 
 function ImportSteps({ principal }: ImportStepsProps) {
   const record = useRecord("principals", principal);
-  const { state, policy, choose, chooseCsv, pickOrder, apply, reset } = useImportFlow(principal);
+  const { state, policy, choose, chooseCsv, pickOrder, reviewSync, apply, reset } = useImportFlow(principal);
   const diary = useDiaryEntry(principal);
   const label = record?.code ?? principal;
   if (state.step === "review") {
@@ -45,7 +45,7 @@ function ImportSteps({ principal }: ImportStepsProps) {
     return (
       <section aria-label="Done" className="flex flex-col items-start gap-4">
         <p role="status" className="text-sm">
-          Imported. Now delete {state.fileName} from your Downloads folder: it is not encrypted.
+          {state.source === "sync" ? "Applied the diary update." : `Imported. Now delete ${state.fileName} from your Downloads folder: it is not encrypted.`}
         </p>
         <Button onClick={reset}>Dismiss</Button>
       </section>
@@ -56,6 +56,7 @@ function ImportSteps({ principal }: ImportStepsProps) {
       {diary && !diary.ok && (
         <section aria-label="Diary update" className="mb-6 flex flex-col items-start gap-2">
           <p role="alert" className="text-sm text-destructive">The latest diary update can't be used: {diary.reason}.</p>
+          {diary.update && <Button variant="outline" onClick={() => reviewSync(diary.update!)}>Review this update</Button>}
         </section>
       )}
       <ChooseStep principalLabel={label} errors={state.errors} busy={state.busy} onFile={(file) => void choose(file)} onCsvFile={(file) => void chooseCsv(file)} />

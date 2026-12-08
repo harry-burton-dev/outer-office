@@ -4,7 +4,7 @@
 // added to an old occurrence moves to its pair, so nothing is left on a gone
 // row. Imports never touch office data otherwise.
 import type { Tx } from "@trellis/framework";
-import type { SeriesRekey } from "../../import/rekey";
+import { NEW_IDS, type SeriesRekey } from "../../import/rekey";
 import { overlayId } from "./overlay";
 import { proposalId } from "./proposals";
 import { tabId } from "./cards";
@@ -67,7 +67,8 @@ export function applyRekeys(
     const first = rekey.pairs[0]!;
     writeLog(tx, now, {
       area: "calendar", kind: "series-rekeyed", principal, event: idOf(first.to),
-      from: first.from.start, to: first.to.start, note: `${rekey.subject}: ${rekey.pairs.length} occurrences moved with the series`,
+      from: first.from.start, to: first.to.start,
+      note: rekey.seriesId === NEW_IDS ? `${rekey.pairs.length} meetings came back with new Outlook IDs; their office data moved with them` : `${rekey.subject}: ${rekey.pairs.length} occurrences moved with the series`,
     });
   }
 }
