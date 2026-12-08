@@ -67,7 +67,7 @@ describe("readGraphCalendar", () => {
     const read = readGraphCalendar({ ...raw, value: [{ ...bad, sensitivity: "secret" }, ...good] }, "PRINCIPAL-A", NAME);
     if (!read.ok) throw new Error(read.reason);
     expect(read.payload.events).toHaveLength(good.length);
-    expect(read.payload.keep).toEqual([bad!.iCalUId]);
+    expect(read.payload.keep).toEqual([bad!.seriesMasterId ? read.payload.masters?.find((m) => m.id === bad!.seriesMasterId)?.iCalUId : bad!.iCalUId]);
     expect(read.note).toMatch(/^1 meeting was left as it was: an event's sensitivity/);
   });
 });

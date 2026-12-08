@@ -144,7 +144,8 @@ export function readGraphCalendar(
     const event = toDiaryEvent(raw);
     if (typeof event !== "string") { events.push(event); continue; }
     unread.push(event);
-    if (isObject(raw) && isText(raw.iCalUId)) keep.push(raw.iCalUId);
+    // An occurrence's stored copy is keyed by its series' UID, not its own.
+    if (isObject(raw) && isText(raw.iCalUId)) keep.push(isText(raw.seriesMasterId) ? seriesUidOf(raw.iCalUId) : raw.iCalUId);
   }
   if (events.length === 0 && unread.length > 0) return { ok: false, reason: unread[0]! };
   const notes = unread.length === 0 ? [] : [`${leftAsTheyWere(unread.length)}: ${unread[0]}`];
