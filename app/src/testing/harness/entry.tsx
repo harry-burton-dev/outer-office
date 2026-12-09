@@ -8,7 +8,8 @@ import css from "@/index.css?inline";
 import { ShellProvider } from "../../../../framework/runtime/shell/provider";
 import { SessionContext, type TrellisSession } from "../../../../framework/runtime/shell/context";
 import { fakeEngine } from "../../../../framework/runtime/shell/test/helpers/fake-engine";
-import { makeTestWorld, ok } from "@/domain/commands/testing/world";
+import { makeTestWorld, ok, rows } from "@/domain/commands/testing/world";
+import { toStored } from "@/screens/import/import-model";
 import { importApply, officeSave, principalSave } from "@/domain/commands";
 import type { ImportedEvent } from "@/import/types";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -48,11 +49,19 @@ if (whole) {
   const ids: Record<string, string> = { "PRINCIPAL-A": principal };
   for (const code of ["PRINCIPAL-B", "PRINCIPAL-C"]) ids[code] = ok(device, principalSave, { now, code, title: code });
   const window = { timeZone: "Europe/London", windowStart: at(-60, 0), windowEnd: at(90, 0), privatePolicy: "mask" as const };
-  for (const file of syntheticDiaries(new Date())) {
-    const code = file.fileName.replace(/\.ics$/, "");
-    const id = ids[code];
-    if (!id) continue; // the -update files
-    ok(device, importApply, { now, principal: id, file: file.fileName, diff: diffImport([], parseIcs(file.text, window)) });
+  // Each diary as first imported yesterday, then its update file as this morning's Outlook sync,
+  // so Schedule Update has moves, cancellations and new meetings to show.
+  const files = syntheticDiaries(new Date());
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString();
+  for (const [code, id] of Object.entries(ids)) {
+    const base = files.find((f) => f.fileName === `${code}.ics`);
+    const update = files.find((f) => f.fileName === `${code}-update.ics`);
+    const sync = (text: string) => {
+      const parsed = parseIcs(text, window);
+      return { ...parsed, events: parsed.events.map((e) => ({ ...e, source: "automate" as const })) };
+    };
+    if (base) ok(device, importApply, { now: yesterday, principal: id, file: "Power Automate sync", diff: diffImport([], sync(base.text)) });
+    if (update) ok(device, importApply, { now, principal: id, file: "Power Automate sync", diff: diffImport(toStored(rows(device, "events"), id), sync(update.text)) });
   }
 } else {
   ok(device, importApply, {

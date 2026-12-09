@@ -13,19 +13,8 @@ import { dateIn, formatDay, formatTime, instantIn } from "@/domain/dates";
 import { EventCalendarToolbar } from "@/components/event-calendar-toolbar";
 import { EventCalendarViews } from "@/components/ui/event-calendar-views";
 import { EventCalendarCloseIcon } from "@/components/event-calendar-icons";
+import { addDay, MONDAY, viewRange, weekday, type DiaryEvent, type DiaryView } from "./diary-model";
 
-/** One diary entry. `start` and `end` are ISO instants in UTC (ending in Z). */
-export interface DiaryEvent {
-  id: string;
-  title: string;
-  start: string;
-  end: string;
-  allDay: boolean;
-  /** The event's colour, from its first tag. */
-  colour?: string;
-}
-
-export type DiaryView = "day" | "week";
 
 export interface DiaryCalendarProps {
   events: readonly DiaryEvent[];
@@ -47,6 +36,8 @@ export interface DiaryCalendarProps {
   renderEvent?: (event: DiaryEvent, time: string) => ReactNode;
   /** Extra toolbar controls, shown before the day and week tabs. */
   toolbarExtra?: ReactNode;
+  /** A line under the toolbar's dates. */
+  toolbarLine?: string;
   /** Called when an engagement is dropped, or moved with the keyboard and kept, with its new ISO UTC instants. */
   onMove?: (id: string, start: string, end: string) => void;
   /** Whether an entry can be moved; with onMove and no canMove, every timed entry can. All-day entries never can. */
@@ -57,6 +48,8 @@ export interface DiaryCalendarProps {
   clashAt?: (id: string, start: string, end: string) => string | undefined;
   /** Told which entry has keyboard focus, or none, so its hover card can follow focus. */
   onFocusEntry?: (id: string | undefined) => void;
+  /** Days (YYYY-MM-DD in the zone) split into two lanes: each gets a faint band behind its side lane. */
+  splitDays?: readonly string[];
 }
 
 const VIEW_TYPES: Record<DiaryView, string> = { day: "timeGridDay", week: "timeGridWeek" };
@@ -66,12 +59,10 @@ const MOVING_PLUGINS = [timeGridPlugin, interactionPlugin];
 /** Drags and arrow keys move in steps of this many minutes. */
 export const SNAP_MINUTES = 15;
 const SNAP = "00:15:00";
-const MONDAY = 1;
 const SUNDAY = 0;
 const SATURDAY = 6;
 const WEEKEND = [SUNDAY, SATURDAY];
 const DAY_MINUTES = 24 * 60;
-const DAY_MS = 86_400_000;
 const HOUR_24 = { hour: "2-digit", minute: "2-digit", hour12: false } as const;
 
 /** The Today button's accessible name starts with its visible text ("This Week" alone would not contain "Today"). */
@@ -92,8 +83,6 @@ export function dayIn(instant: Date, timeZone: string): string {
   return dateIn(instant.toISOString(), timeZone);
 }
 
-const addDay = (date: string, days: number): string => new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
-const weekday = (date: string): number => new Date(`${date}T00:00:00Z`).getUTCDay();
 const minuteOfDay = (time: string): number => {
   const [h = 0, m = 0] = time.split(":").map(Number);
   return h * 60 + m;
@@ -105,13 +94,6 @@ const clock = (minutes: number): string => shiftTime("00:00", minutes / 60);
 function wallClock(instant: string, timeZone: string): { date: string; minute: number } {
   const [hour = 0, minute = 0] = formatTime(instant, timeZone).split(":").map(Number);
   return { date: dateIn(instant, timeZone), minute: hour * 60 + minute };
-}
-
-/** The days a view shows, first and after-last, as YYYY-MM-DD: the date itself, or its Monday-to-Sunday week. */
-export function viewRange(view: DiaryView, date: string): { first: string; end: string } {
-  if (view === "day") return { first: date, end: addDay(date, 1) };
-  const first = addDay(date, -((weekday(date) - MONDAY + 7) % 7));
-  return { first, end: addDay(first, 7) };
 }
 
 export interface DiaryWindow {
@@ -158,9 +140,18 @@ export function diaryWindow(events: readonly DiaryEvent[], view: DiaryView, date
 }
 
 /** Timed events keep their UTC instants (FullCalendar shifts them into the zone); all-day events become the zone's calendar days. */
-function toInput({ id, title, start, end, allDay, colour }: DiaryEvent, timeZone: string, movable: boolean): EventInput {
+/** The side lane shows at most this many columns side by side (index.css has a rule for each). */
+const SIDE_COLUMNS = 4;
+const laneClass = (lane: NonNullable<DiaryEvent["lane"]>): string => {
+  if (lane === "primary") return "oo-lane-primary";
+  const cols = Math.min(lane.cols, SIDE_COLUMNS);
+  return `oo-lane-side-${Math.min(lane.col, cols - 1)}-${cols}`;
+};
+
+function toInput({ id, title, start, end, allDay, colour, lane }: DiaryEvent, timeZone: string, movable: boolean): EventInput {
   const look = colour ? { color: colour, textColor: "var(--foreground)" } : {};
-  if (!allDay) return { id, title, start, end, allDay, startEditable: movable, durationEditable: false, ...look };
+  // The lane class pins the event to its side of the day (index.css), over FullCalendar's own placement.
+  if (!allDay) return { id, title, start, end, allDay, startEditable: movable, durationEditable: false, ...look, ...(lane && { className: laneClass(lane) }) };
   return { id, title, start: dayIn(new Date(start), timeZone), end: dayIn(new Date(end), timeZone), allDay, editable: false, ...look };
 }
 
@@ -204,14 +195,21 @@ function shows(info: { currentStart: Date; currentEnd: Date }, date: string, tim
   return date >= first && date < end;
 }
 
-export function DiaryCalendar({ events, view, date, timeZone, dayStart, dayEnd, onEventClick, onNavigate, onViewChange, renderEvent, toolbarExtra, onMove, canMove, renderDayHeader, clashAt, onFocusEntry }: DiaryCalendarProps) {
+/** The least height of one hour in the day and week grids, in pixels. */
+const HOUR_MIN_PX = 80;
+
+export function DiaryCalendar({ events, view, date, timeZone, dayStart, dayEnd, onEventClick, onNavigate, onViewChange, renderEvent, toolbarExtra, toolbarLine, onMove, canMove, renderDayHeader, clashAt, onFocusEntry, splitDays }: DiaryCalendarProps) {
   const controller = useCalendarController();
   const byId = useMemo(() => new Map(events.map((event) => [event.id, event])), [events]);
   const moves = onMove !== undefined;
   const movable = (event: DiaryEvent) => moves && !event.allDay && (canMove?.(event.id) ?? true);
   const inputs = useMemo<EventInput[]>(
-    () => events.map((event) => toInput(event, timeZone, moves && !event.allDay && (canMove?.(event.id) ?? true))),
-    [events, timeZone, moves, canMove],
+    () => [
+      ...events.map((event) => toInput(event, timeZone, moves && !event.allDay && (canMove?.(event.id) ?? true))),
+      // A faint band behind the side lane of each split day (index.css), so the two lanes read apart.
+      ...(splitDays ?? []).map((day): EventInput => ({ id: `oo-split-${day}`, start: instantIn(day, "00:00", timeZone), end: instantIn(addDay(day, 1), "00:00", timeZone), allDay: false, display: "background", className: "oo-split-day" })),
+    ],
+    [events, timeZone, moves, canMove, splitDays],
   );
   const [keyMove, setKeyMove] = useState<KeyMove | null>(null);
   const keyTarget = keyMove ? byId.get(keyMove.id) : undefined;
@@ -238,6 +236,8 @@ export function DiaryCalendar({ events, view, date, timeZone, dayStart, dayEnd, 
 
   const eventClick = ({ event, jsEvent }: EventClickInfo) => {
     jsEvent.preventDefault();
+    // A control inside the entry (marked data-no-open) handles its own click; the entry doesn't open.
+    if (jsEvent.target instanceof Element && jsEvent.target.closest("[data-no-open]")) return;
     onEventClick(event.id);
   };
 
@@ -249,7 +249,7 @@ export function DiaryCalendar({ events, view, date, timeZone, dayStart, dayEnd, 
           return (
             <div className="min-w-0" data-drag-copy="">
               {renderEvent(diaryEvent, timeText)}
-              {dragClash && <span className="mt-0.5 inline-block rounded-sm bg-destructive px-1 text-[0.6875rem] text-white" data-drag-clash="">{dragClash}</span>}
+              {dragClash && <span className="mt-0.5 inline-block rounded-sm bg-destructive px-1 text-xs text-destructive-foreground" data-drag-clash="">{dragClash}</span>}
             </div>
           );
         }
@@ -315,7 +315,7 @@ export function DiaryCalendar({ events, view, date, timeZone, dayStart, dayEnd, 
   return (
     <div className="flex h-full min-h-0 flex-col rounded-sm border bg-background shadow-xs" data-diary-calendar="" onKeyDownCapture={onKeyDownCapture}
       onFocusCapture={onFocusEntry && ((e) => onFocusEntry(entryIdIn(e.target)))} onBlurCapture={onFocusEntry && (() => onFocusEntry(undefined))}>
-      <EventCalendarToolbar className="border-b p-3" controller={controller} availableViews={AVAILABLE_VIEWS}>
+      <EventCalendarToolbar className="border-b p-3" controller={controller} availableViews={AVAILABLE_VIEWS} subtitle={toolbarLine}>
         {toolbarExtra}
       </EventCalendarToolbar>
       <div className="min-h-0 grow">
@@ -335,6 +335,10 @@ export function DiaryCalendar({ events, view, date, timeZone, dayStart, dayEnd, 
           height="100%"
           expandRows
           slotDuration="01:00:00"
+          // Legibility: an hour never shrinks below HOUR_MIN_PX (the grid scrolls instead), so a
+          // half-hour meeting has room for its title; meetings at the same time sit side by side.
+          slotMinHeight={HOUR_MIN_PX}
+          slotEventOverlap={false}
           editable={onMove !== undefined}
           eventDurationEditable={false}
           snapDuration={SNAP}

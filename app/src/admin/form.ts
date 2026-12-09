@@ -24,5 +24,21 @@ export function named<T extends HTMLElement>(node: T, label: string): T {
 /** A status line for a panel's own messages. */
 export const statusLine = (el: El, text: string): HTMLParagraphElement => el("p", { className: "muted" }, text);
 
+export type Say = (text: string) => void;
+
+/** A panel's status line, showing the last notice once; `say` writes to it now, `done` after the panel redraws. */
+export function messages(ctx: AdminPanelContext, notice: { text: string }): { status: HTMLParagraphElement; say: Say; done: Say } {
+  const status = statusLine(ctx.el, notice.text);
+  notice.text = "";
+  return {
+    status,
+    say: (text) => void (status.textContent = text),
+    done: (text) => {
+      notice.text = text;
+      ctx.refresh();
+    },
+  };
+}
+
 /** Text from a stored field, or "" when it is not text. */
 export const textOf = (value: unknown): string => (typeof value === "string" ? value : "");

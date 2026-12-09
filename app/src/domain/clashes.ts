@@ -2,9 +2,10 @@
 // over rows, worked out when read: the calendar marks, the day summary, the
 // clash wizard and the clash rule all use clashes() and nothing else.
 import { dateIn } from "./dates";
+import { isHoldTitle } from "./lanes";
 import type { Event, Overlay } from "./selectors";
 
-/** Hard: both busy, out of office or working elsewhere. Soft: either is tentative. Away: an all-day out-of-office day with a timed engagement. */
+/** Hard: both busy, out of office or working elsewhere. Soft: either is a hold (isHold). Away: an all-day out-of-office day with a timed engagement. */
 export type ClashSeverity = "hard" | "soft" | "away";
 export const CLASH_SEVERITIES: readonly ClashSeverity[] = ["hard", "soft", "away"];
 
@@ -25,7 +26,10 @@ const ms = (iso: string): number => Date.parse(iso);
 
 /** Free never clashes. Anything else Outlook can show (busy, tentative, out of office, working elsewhere) does. */
 export const occupies = (event: Event): boolean => event.showAs !== "free";
-const isTentative = (event: Event): boolean => event.showAs === "tentative";
+
+/** A hold: shown as tentative in Outlook, held by the office, or titled "Hold …" (unless masked). Holds clash softly and are never Overview containers. */
+export const isHold = (e: Event, overlay?: Overlay): boolean =>
+  e.showAs === "tentative" || overlay?.held === true || (e.masked !== true && isHoldTitle(e.subject ?? ""));
 
 /** The live overlay of each event, by event id. */
 export const overlaysByEvent = (overlays: readonly Overlay[]): Map<string, Overlay> =>
@@ -55,9 +59,14 @@ export function clashes(events: readonly Event[], overlays: readonly Overlay[], 
   const overlayOf = overlaysByEvent(overlays);
   const parentOf = (e: Event) => overlayOf.get(e.id)?.parent ?? "";
   const linked = (a: Event, b: Event) => parentOf(a) === b.id || parentOf(b) === a.id;
+  const isTentative = (e: Event) => isHold(e, overlayOf.get(e.id));
   const eligible = inDiary(events, overlayOf).filter((e) => occupies(e) && overlayOf.get(e.id)?.quiet !== true);
   const byPrincipal = new Map<string, Timed[]>();
-  for (const e of eligible) byPrincipal.set(e.principal ?? "", [...(byPrincipal.get(e.principal ?? "") ?? []), e]);
+  for (const e of eligible) {
+    const mine = byPrincipal.get(e.principal ?? "");
+    if (mine) mine.push(e);
+    else byPrincipal.set(e.principal ?? "", [e]);
+  }
   const found: Clash[] = [];
   for (const mine of byPrincipal.values()) {
     const timed = mine.filter((e) => e.allDay !== true).sort(byStart);
@@ -87,7 +96,10 @@ export function clashesByEvent(found: readonly Clash[]): Map<string, { severity:
   const add = (id: string, other: string, severity: ClashSeverity) => {
     const seen = out.get(id);
     if (!seen) out.set(id, { severity, with: [other] });
-    else out.set(id, { severity: rank(severity) < rank(seen.severity) ? severity : seen.severity, with: [...seen.with, other] });
+    else {
+      if (rank(severity) < rank(seen.severity)) seen.severity = severity;
+      seen.with.push(other);
+    }
   };
   for (const c of found) {
     add(c.first, c.second, c.severity);
@@ -134,4 +146,71 @@ export function suggestedParent(event: Event, events: readonly Event[], overlays
     .filter((p) => p.id !== event.id && p.principal === event.principal && p.allDay !== true && !overlayOf.get(p.id)?.parent &&
       dateIn(p.start, zone) === day && isInside(event, p) && length(p) >= 2 * length(event))
     .sort((a, b) => length(a) - length(b) || byStart(a, b))[0];
+}
+
+const MACRO_MS = 3 * 3_600_000;
+/** An anchor commitment the Overview draws as a container: three hours or longer, or a visit or travel. */
+export const isMacro = (event: Event): boolean =>
+  hasTimes(event) && event.allDay !== true && (ms(event.end) - ms(event.start) >= MACRO_MS || /^\s*(visit|travel)\b/i.test(event.subject ?? ""));
+
+/**
+ * The Overview's containers (OUT-85): each engagement drawn inside another, by id,
+ * mapped to that container's id. An engagement goes inside its linked parent when it
+ * sits within it; otherwise, automatically, inside the shortest engagement on the same
+ * day that holds it wholly, is longer and is not a hold, and is either an anchor
+ * (isMacro), or at least twice as long and suggesting the two belong together: the
+ * same physical place, or a word of four or more letters in both titles. Two meetings
+ * that merely overlap, even in the same room, stay apart, so a real clash is never
+ * tucked away. Containers go one level deep: one that sits inside
+ * another hands its own contents up to it. Nothing is written.
+ */
+const words = (title: string | undefined): Set<string> => new Set((title ?? "").toLowerCase().match(/[a-z]{4,}/g) ?? []);
+/** Whether `child` suggests it is part of `parent`: the same physical place, or a word of four or more letters in both titles. */
+function belongs(child: Event, parent: Event): boolean {
+  // Online meetings share a "place" (Teams, Zoom) without belonging together.
+  const place = (e: Event) => (e.online === true || /teams|zoom|webex|video|online|call/i.test(e.location ?? "") ? "" : (e.location ?? "").trim().toLowerCase());
+  if (place(child) && place(child) === place(parent)) return true;
+  const theirs = words(parent.subject);
+  return [...words(child.subject)].some((w) => theirs.has(w));
+}
+
+export function overviewParents(events: readonly Event[], overlays: readonly Overlay[], zone: string): Map<string, string> {
+  const overlayOf = overlaysByEvent(overlays);
+  const shown = inDiary(events, overlayOf).filter((e) => e.allDay !== true);
+  const byId = new Map(shown.map((e) => [e.id, e]));
+  const length = (e: Timed) => ms(e.end) - ms(e.start);
+  // Each engagement's day, worked out once, and the engagements by principal and day: a holder is only ever in the same bucket.
+  const dayOf = new Map(shown.map((e) => [e.id, dateIn(e.start, zone)]));
+  const sameDay = new Map<string | undefined, Map<string, Timed[]>>();
+  for (const p of shown) {
+    const days = sameDay.get(p.principal) ?? new Map<string, Timed[]>();
+    sameDay.set(p.principal, days);
+    const day = dayOf.get(p.id) ?? "";
+    const bucket = days.get(day);
+    if (bucket) bucket.push(p);
+    else days.set(day, [p]);
+  }
+  const direct = new Map<string, string>();
+  for (const e of shown) {
+    const linked = byId.get(overlayOf.get(e.id)?.parent ?? "");
+    if (linked && isInside(e, linked)) {
+      direct.set(e.id, linked.id);
+      continue;
+    }
+    const holder = (sameDay.get(e.principal)?.get(dayOf.get(e.id) ?? "") ?? [])
+      .filter((p) => p.id !== e.id && isInside(e, p) &&
+        length(p) > length(e) && !isHold(p, overlayOf.get(p.id)) && (isMacro(p) || (length(p) >= 2 * length(e) && belongs(e, p))))
+      .sort((a, b) => length(a) - length(b) || byStart(a, b))[0];
+    if (holder) direct.set(e.id, holder.id);
+  }
+  const top = (id: string): string => {
+    const seen = new Set<string>();
+    let at = id;
+    while (direct.has(at) && !seen.has(at)) {
+      seen.add(at);
+      at = direct.get(at) ?? at;
+    }
+    return at;
+  };
+  return new Map([...direct.keys()].map((id) => [id, top(id)]));
 }

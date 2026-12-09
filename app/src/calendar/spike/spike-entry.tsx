@@ -4,7 +4,8 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import css from "../../index.css?inline";
-import { DiaryCalendar, type DiaryView } from "../diary-calendar";
+import { DiaryCalendar } from "../diary-calendar";
+import type { DiaryView } from "../diary-model";
 import { SPIKE_TIME_ZONE, SPIKE_WEEK, SYNTHETIC_EVENTS } from "./synthetic-events";
 
 interface SpikeCalendarProps {

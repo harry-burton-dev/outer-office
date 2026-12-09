@@ -87,10 +87,10 @@ const marked = new Marked({ gfm: true, walkTokens: (token) => { if (token.type =
 
 const GUIDE_CLASS = [
   "flex max-w-3xl flex-col gap-3 text-sm leading-6",
-  "[&_h3]:pt-2 [&_h3]:text-lg [&_h3]:font-semibold [&_h4]:pt-3 [&_h4]:text-base [&_h4]:font-semibold",
+  "[&_h3]:pt-2 [&_h3]:text-base [&_h3]:font-medium [&_h4]:pt-3 [&_h4]:text-sm [&_h4]:font-medium",
   "[&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6 [&_li]:my-1 [&_li>p]:my-1",
-  "[&_a]:underline [&_a]:underline-offset-4 [&_strong]:font-semibold",
-  "[&_:not(pre)>code]:rounded [&_:not(pre)>code]:bg-muted [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:text-[0.85em]",
+  "[&_a]:underline [&_a]:underline-offset-4 [&_strong]:font-medium",
+  "[&_:not(pre)>code]:rounded [&_:not(pre)>code]:bg-muted [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:text-xs",
   "[&_pre]:relative [&_pre]:my-2 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-3 [&_pre]:pr-16 [&_pre]:text-xs",
   "[&_table]:w-full [&_table]:border-collapse [&_th]:border-b [&_th]:p-2 [&_th]:text-left [&_td]:border-b [&_td]:p-2 [&_td]:align-top",
 ].join(" ");
@@ -144,7 +144,7 @@ function FlowSection({ flow, on }: { flow: FlowDefinition; on: boolean }) {
     <section aria-labelledby={`flow-${flow.id}`} className="flex flex-col gap-4 rounded-xl border p-4">
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
-          <h2 id={`flow-${flow.id}`} className="text-lg font-semibold">{flow.name}</h2>
+          <h2 id={`flow-${flow.id}`} className="text-base font-medium">{flow.name}</h2>
           {on && late > 0 && <Badge variant="destructive">{late} need a look</Badge>}
         </div>
         <p className="text-sm text-muted-foreground">{flow.summary}</p>
@@ -163,7 +163,7 @@ function FlowSection({ flow, on }: { flow: FlowDefinition; on: boolean }) {
         </TabsContent>
         <TabsContent value="how" className="flex flex-col gap-4 pt-3">
           <div className="flex flex-col gap-2">
-            <h3 className="text-sm font-semibold">The flow</h3>
+            <h3 className="text-sm font-medium">The flow</h3>
             <dl className="grid grid-cols-[8rem_1fr] gap-x-4 gap-y-1 text-sm">
               {flow.steps.map((step) => (
                 <div key={step.label} className="contents">
@@ -175,7 +175,7 @@ function FlowSection({ flow, on }: { flow: FlowDefinition; on: boolean }) {
             <p className="text-sm text-muted-foreground">The flow has no Parse JSON, Select, Filter, Condition or loop. Keep it that way: the app does all of that.</p>
           </div>
           <div className="flex flex-col gap-2">
-            <h3 className="text-sm font-semibold">What the app does with each file</h3>
+            <h3 className="text-sm font-medium">What the app does with each file</h3>
             <ul className="list-disc pl-6 text-sm leading-6">
               {flow.appDoes.map((line) => <li key={line}>{line}</li>)}
             </ul>

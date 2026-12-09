@@ -23,9 +23,10 @@
   --cg-font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
 
   /* Shape · radii */
-  --cg-r-sm: 6px;   /* event blocks, small chips */
-  --cg-r-md: 12px;  /* fields, menus, cards */
-  --cg-r-lg: 16px;  /* dialogs, panels */
+  /* Square corners throughout, at Harry's ask (2026-12-08). */
+  --cg-r-sm: 0;   /* event blocks, small chips */
+  --cg-r-md: 0;  /* fields, menus, cards */
+  --cg-r-lg: 0;  /* dialogs, panels */
 
   /* Depth */
   --cg-shadow-pop: 0 4px 16px rgb(0 0 0 / .08), 0 0 0 1px rgb(0 0 0 / .04);

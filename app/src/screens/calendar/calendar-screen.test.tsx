@@ -3,7 +3,7 @@
 import { afterEach, expect, test } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
 import { overlaySet } from "@/domain/commands";
-import { AppProbe, cleanupApp, probe, renderApp } from "@/app/testing/render-app";
+import { AppProbe, cleanupApp, probe, renderApp, type Seeder } from "@/app/testing/render-app";
 import { CalendarScreen } from "../calendar-screen";
 import { eventIdOf, importEvents, markGone, MONDAY_NOW, moveEvent, syntheticEvent } from "./testing/events";
 
@@ -118,6 +118,21 @@ test("the header shows the principal and the latest import", async () => {
   expect(screen.getByText("PRINCIPAL-A · First principal · Imported Mon 23 Nov 09:00 by user-a")).toBeTruthy();
 });
 
+test("the diary's own toolbar carries the principal line and the view switcher, with no page heading above it", async () => {
+  await renderApp({
+    now: MONDAY_NOW,
+    seed: (s) => {
+      const a = s.principal("PRINCIPAL-A", { title: "First principal" });
+      importEvents(s, MONDAY_NOW, a, [syntheticEvent("a1")]);
+    },
+    children: ui,
+  });
+  const diary = document.querySelector<HTMLElement>("[data-diary-calendar]")!;
+  expect(diary.contains(screen.getByText("PRINCIPAL-A · First principal · Imported Mon 23 Nov 09:00 by user-a"))).toBe(true);
+  expect(diary.contains(screen.getByRole("group", { name: "View" }))).toBe(true);
+  expect(screen.getByRole("heading", { level: 1, name: "Calendar" }).className).toContain("sr-only");
+});
+
 test("the header names who imported", async () => {
   await renderApp({
     now: MONDAY_NOW,
@@ -167,4 +182,42 @@ test("clashing engagements carry a clash edge, a linked child is drawn inside it
   const summary = document.querySelector("[data-day-summary]");
   expect(summary?.textContent).toContain("1 clash");
   expect(document.querySelectorAll("[data-day-summary]")).toHaveLength(1);
+});
+
+const clashWeek = (s: Seeder) => {
+  const a = s.principal("PRINCIPAL-A");
+  importEvents(s, MONDAY_NOW, a, [
+    syntheticEvent("a1", { subject: "Board pre-meet", start: "2026-11-24T09:00:00Z", end: "2026-11-24T10:00:00Z" }),
+    syntheticEvent("a2", { subject: "Roundtable", start: "2026-11-24T09:30:00Z", end: "2026-11-24T10:30:00Z" }),
+    syntheticEvent("a3", { subject: "Lunch with the editor", start: "2026-11-25T12:00:00Z", end: "2026-11-25T13:00:00Z" }),
+  ]);
+};
+
+test("the Filter shows only the meetings ticked, and clearing it brings the rest back", async () => {
+  await renderApp({ now: MONDAY_NOW, seed: clashWeek, children: ui });
+  expect(screen.queryByRole("button", { name: /^Only clashes/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Clashes/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+  fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: "Clashes" }));
+  expect(screen.getByText("Board pre-meet")).toBeTruthy();
+  expect(screen.queryByText("Lunch with the editor")).toBeNull();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Clear the filter" }));
+  expect(await screen.findByText("Lunch with the editor")).toBeTruthy();
+});
+
+test("Colour in the Lens menu sets the base scheme: Default by tag colour, Rack Focus by tone", async () => {
+  await renderApp({ now: MONDAY_NOW, seed: clashWeek, children: ui });
+  // The face sits in the entry beside the cover the scheme draws.
+  const tile = () => eventEl("Lunch with the editor")!.parentElement!.parentElement!;
+  expect(document.querySelector("[data-tone]")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Lens" }));
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: /^Rack Focus/ }));
+  expect(tile().querySelector("[data-tone]")?.getAttribute("data-tone")).toBe("firm");
+  expect(document.querySelector('[data-tone="clash"]')).toBeTruthy();
+});
+
+test("a day header's clash count opens the Triage tab", async () => {
+  await renderApp({ now: MONDAY_NOW, seed: clashWeek, children: ui });
+  fireEvent.click(document.querySelector<HTMLElement>("[data-open-triage]")!);
+  expect(probe().screen).toBe("triage");
 });

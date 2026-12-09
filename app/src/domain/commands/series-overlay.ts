@@ -6,7 +6,7 @@ import { defineCommand, type Tx } from "@trellis/framework";
 import { tagIdsOf } from "../tags";
 import { overlayId } from "./overlay";
 import { applyTriggeredTabs, releaseTriggeredTabs } from "./tab-triggers";
-import { defined, optionalBoolean, optionalNumber, requireNow, requireText, writeLog } from "./shared";
+import { checkPriority, defined, optionalBoolean, requireNow, requireText, writeLog } from "./shared";
 
 export interface SeriesOverlaySetInput {
   now: string;
@@ -63,12 +63,6 @@ function checkTags(tx: Tx, tags: unknown): string | undefined {
   if (!Array.isArray(tags)) tx.fail("The tags must be a list.");
   const live = new Set(tx.list("tags").map((t) => t.id));
   return [...new Set(tags as string[])].filter((t) => live.has(t)).join(",");
-}
-
-function checkPriority(tx: Tx, priority: unknown): number | undefined {
-  const value = optionalNumber(tx, priority, "The priority");
-  if (value !== undefined && ![1, 2, 3, 4].includes(value)) tx.fail("Priority must be 1, 2, 3 or 4.");
-  return value;
 }
 
 /** Sets the series' values and applies them to every occurrence that starts at or after now. Returns the series overlay id. */

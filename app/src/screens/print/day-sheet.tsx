@@ -65,6 +65,12 @@ function Entry({ entry, zone }: { entry: SheetEntry; zone: string }) {
             </ol>
           </section>
         )}
+        {entry.clashes && entry.clashes.length > 0 && (
+          <p className="text-sm" data-sheet-clashes="">
+            <span className="font-medium text-destructive">{`+${entry.clashes.length} clash${entry.clashes.length === 1 ? "" : "es"}: `}</span>
+            {entry.clashes.map((c) => `${c.title} ${timeText(c, zone)}`).join(", ")}
+          </p>
+        )}
         {entry.tasks.length > 0 && (
           <section aria-label="Follow-ups" className="flex flex-col gap-1">
             <h4 className="text-sm font-medium">Follow-ups</h4>
@@ -94,7 +100,7 @@ export function DaySheet({ who, day, zone }: DaySheetProps) {
   return (
     <article className="flex flex-col gap-2 break-after-page last:break-after-auto" aria-label={longDate(day.date)} data-sheet-day={day.date}>
       <header className="flex items-baseline justify-between gap-4 pb-1">
-        <h2 className="text-xl font-semibold">{longDate(day.date)}</h2>
+        <h2 className="text-xl font-medium">{longDate(day.date)}</h2>
         <p className="text-sm text-muted-foreground">{who}</p>
       </header>
       {day.entries.length === 0 ? (

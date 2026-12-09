@@ -7,7 +7,7 @@ import { useApp } from "@/app/app-state";
 import { useOffice } from "@/app/frame-data";
 import { findATime, type Slot } from "@/domain/find-a-time";
 import type { Event } from "@/domain/selectors";
-import { DEFAULT_DAY_END, DEFAULT_DAY_START, newId, type Proposal } from "./calendar-data";
+import { DEFAULT_DAY_END, DEFAULT_DAY_START, proposalAsEvent, type Proposal } from "./calendar-data";
 import { Button } from "@/components/ui/button";
 import { DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -37,7 +37,7 @@ export interface MoveDialogProps {
 export function proposedRows(proposals: readonly Proposal[], events: readonly Event[]): Event[] {
   const byId = new Map(events.map((e) => [e.id, e]));
   return proposals.filter((p) => !p._deleted && p.start && p.end).flatMap((p): Event[] => {
-    if (p.kind === "new") return [{ id: newId(p.id), _deleted: false, _conflicts: {}, principal: p.principal, start: p.start, end: p.end, allDay: p.allDay, showAs: p.showAs || "busy" } as Event];
+    if (p.kind === "new") return [proposalAsEvent(p)];
     const event = byId.get(p.event ?? "");
     return event ? [{ ...event, start: p.start, end: p.end }] : [];
   });

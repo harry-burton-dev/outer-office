@@ -115,3 +115,7 @@ export interface ImportDiff {
 
 /** Identifies one occurrence within one principal's diary. */
 export const eventKey = (event: Pick<ImportedEvent, "uid" | "recurrenceId">): string => `${event.uid}\n${event.recurrenceId}`;
+
+/** Imported events in order: by start, then uid, then occurrence. */
+export const compareEvents = (a: ImportedEvent, b: ImportedEvent): number =>
+  a.start.localeCompare(b.start) || a.uid.localeCompare(b.uid) || a.recurrenceId.localeCompare(b.recurrenceId);

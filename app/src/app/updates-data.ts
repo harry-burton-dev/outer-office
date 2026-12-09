@@ -1,6 +1,6 @@
 // The signed-in user's updates (OUT-86): one source for Home's stream panels,
 // Needs action and its badge. Gathers what updatesFor reads.
-import { useMemo } from "react";
+import { createContext, createElement, useContext, useMemo, type ReactElement, type ReactNode } from "react";
 import { useRecords } from "@trellis/framework";
 import { settingsFor, type RuleSetting, type Surface } from "@/domain/rules";
 import { updatesFor, type Update, type UpdateGroup, type UpdatesInput } from "@/domain/updates";
@@ -30,7 +30,7 @@ function lastSyncOf(imports: readonly { _deleted: boolean; principal?: string; a
   return last;
 }
 
-export function useUpdates(): Updates {
+function useComputeUpdates(): Updates {
   const { userId, now, timezone, isViewer } = useApp();
   const office = useOffice();
   const principals = useActivePrincipals();
@@ -80,6 +80,19 @@ export function useUpdates(): Updates {
     };
     return { groups: updatesFor(input), input, settings, lastSync };
   }, [userId, now, timezone, isViewer, office, principals, log, tasks, events, overlays, seen, updateState, ruleSettings, people, imports, entries, ownRules, cover, flowRuns, readiness, proposals, tabs, suggestions]);
+}
+
+const UpdatesContext = createContext<Updates | null>(null);
+
+/** Works the updates out once for everything under it: the badge, Needs action, Home and Alerts. Render inside the diary inbox. */
+export function UpdatesProvider({ children }: { children: ReactNode }): ReactElement {
+  return createElement(UpdatesContext.Provider, { value: useComputeUpdates() }, children);
+}
+
+export function useUpdates(): Updates {
+  const updates = useContext(UpdatesContext);
+  if (!updates) throw new Error("useUpdates must be inside <AppProvider>");
+  return updates;
 }
 
 /** Whether an update shows on a surface, by the user's setting for each rule it matched. */

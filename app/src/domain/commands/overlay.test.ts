@@ -95,6 +95,16 @@ describe("overlay.set: quiet, priority and links (OUT-84)", () => {
     expect(byId(a, "overlays", idOf(a, "overlay", event))).toMatchObject({ quiet: true, priority: 2 });
   });
 
+  test("held starts false, and changing it writes one log row (OUT-85)", async () => {
+    const { a, event } = await withEvent();
+    const id = ok(a, overlaySet, { now: NOW, event, notes: "x" });
+    expect(byId(a, "overlays", id)).toMatchObject({ held: false });
+    ok(a, overlaySet, { now: NOW, event, held: true });
+    ok(a, overlaySet, { now: NOW, event, held: true });
+    expect(overlayLog(a).map((r) => [r.kind, r.from, r.to])).toEqual([["held", "false", "true"]]);
+    expect(byId(a, "overlays", id)).toMatchObject({ held: true });
+  });
+
   test("priority must be 1 to 4", async () => {
     const { a, event } = await withEvent();
     for (const bad of [0, 5, 2.5, "1"]) expect(fails(a, overlaySet, { now: NOW, event, priority: bad as number })).toMatch(/Priority must be|must be a number/);

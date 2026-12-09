@@ -5,11 +5,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { useRecord, useRecords, useSession } from "@trellis/framework";
 import { OFFICE_ID } from "@/domain/commands";
 import { todayIn } from "@/domain/dates";
+import { DEFAULT_SCHEME, type SchemeId } from "@/domain/schemes";
 import { isViewer as isViewerIn } from "@/domain/selectors";
 import { DiaryInboxProvider } from "@/automate/diary-inbox-state";
 import { resolvePrincipal, useActivePrincipals } from "./principals";
+import type { Screen } from "./screens";
+import { UpdatesProvider } from "./updates-data";
 
-export type Screen = "home" | "calendar" | "series" | "import" | "log" | "print" | "inbox" | "today" | "project" | "bin" | "tags" | "templates" | "stats" | "automate" | "alerts";
 export type Panel =
   | { kind: "engagement"; id: string }
   | { kind: "task"; id: string }
@@ -38,6 +40,15 @@ export interface AppContextValue {
   now: string;
   /** YYYY-MM-DD in the office zone. */
   today: string;
+  /** The diary's colour scheme, shared by its views; one is always set. */
+  scheme: SchemeId;
+  setScheme(scheme: SchemeId): void;
+  /** The day the calendar views show (Diary, Timeline, Triage and Print), whichever principal; null follows today. */
+  diaryDate: string | null;
+  setDiaryDate(date: string | null): void;
+  /** The lens laid over the Diary, Timeline and Triage, whichever principal; null is none. */
+  lensId: string | null;
+  setLensId(lensId: string | null): void;
 }
 
 export const DEFAULT_TIMEZONE = "Europe/London";
@@ -89,6 +100,9 @@ export function AppProvider({ children }: { children: ReactNode }): ReactElement
   const people = useRecords("people");
   const principals = useActivePrincipals();
   const [chosen, setChosen] = useState<string | null>(null);
+  const [scheme, setScheme] = useState<SchemeId>(DEFAULT_SCHEME);
+  const [diaryDate, setDiaryDate] = useState<string | null>(null);
+  const [lensId, setLensId] = useState<string | null>(null);
   const navigation = useNavigation();
   const timezone = useTimezone();
   const now = useNow();
@@ -96,12 +110,12 @@ export function AppProvider({ children }: { children: ReactNode }): ReactElement
   const isViewer = isViewerIn(people, user.id);
 
   const value = useMemo<AppContextValue>(
-    () => ({ ...navigation, principalId, choosePrincipal: setChosen, userId: user.id, isViewer, timezone, now, today: todayIn(timezone, now) }),
-    [navigation, principalId, user.id, isViewer, timezone, now],
+    () => ({ ...navigation, principalId, choosePrincipal: setChosen, userId: user.id, isViewer, timezone, now, today: todayIn(timezone, now), scheme, setScheme, diaryDate, setDiaryDate, lensId, setLensId }),
+    [navigation, principalId, user.id, isViewer, timezone, now, scheme, diaryDate, lensId],
   );
   return (
     <AppContext.Provider value={value}>
-      <DiaryInboxProvider canApply={!isViewer} timeZone={timezone} now={now}>{children}</DiaryInboxProvider>
+      <DiaryInboxProvider canApply={!isViewer} timeZone={timezone} now={now}><UpdatesProvider>{children}</UpdatesProvider></DiaryInboxProvider>
     </AppContext.Provider>
   );
 }

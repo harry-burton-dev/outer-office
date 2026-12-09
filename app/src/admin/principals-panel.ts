@@ -3,10 +3,8 @@
 // principal who leaves is marked inactive.
 import type { AdminPanel, AdminPanelContext } from "@trellis/framework";
 import { commands } from "@/domain/commands";
-import { named, nowIso, statusLine, textField, textOf } from "./form";
+import { messages, named, nowIso, type Say, textField, textOf } from "./form";
 import { newPrincipalInput, principalChange, sortPrincipals, type PrincipalRow } from "./setup";
-
-type Say = (text: string) => void;
 
 function principalRows(ctx: AdminPanelContext): PrincipalRow[] {
   const rows = ctx.data.view("principals").rows().filter((row) => !row._deleted);
@@ -49,13 +47,7 @@ function addForm(ctx: AdminPanelContext, done: Say, say: Say): Node[] {
 
 function render(ctx: AdminPanelContext, notice: { text: string }): Node[] {
   const { el } = ctx;
-  const status = statusLine(ctx.el, notice.text);
-  notice.text = "";
-  const say: Say = (text) => void (status.textContent = text);
-  const done: Say = (text) => {
-    notice.text = text;
-    ctx.refresh();
-  };
+  const { status, say, done } = messages(ctx, notice);
   const rows = principalRows(ctx);
   const body = rows.length ? rows.map((row) => rowFor(ctx, row, done, say)) : [el("tr", {}, el("td", { className: "muted", colSpan: 5 }, "No principals yet."))];
   return [

@@ -54,12 +54,17 @@ export const templateRemove = defineCommand("template.remove", (tx: Tx, input: {
   tx.remove("templates", id);
 });
 
+/** The engagement named by the input, failing when it has not arrived or was removed. */
+function liveEvent(tx: Tx, id: unknown) {
+  const found = tx.get("events", requireText(tx, id, "The engagement"));
+  if (!found || found._deleted) tx.fail("That engagement hasn't arrived on this computer yet.");
+  return found;
+}
+
 /** Puts a card from a template on a meeting. Returns its id. */
 export const cardAdd = defineCommand("card.add", (tx: Tx, input: { now: string; event: string; template: string }) => {
   requireNow(tx, input);
-  const event = requireText(tx, input.event, "The engagement");
-  const found = tx.get("events", event);
-  if (!found || found._deleted) tx.fail("That engagement hasn't arrived on this computer yet.");
+  const event = liveEvent(tx, input.event).id;
   const template = tx.get("templates", requireText(tx, input.template, "The template"));
   if (!template || template._deleted) tx.fail("That template has been removed.");
   return putCard(tx, event, template, "");
@@ -214,9 +219,7 @@ function putTab(tx: Tx, now: string, event: string, tabTemplate: { id: string; c
 /** Applies a tab template to an engagement by hand. Returns the tab's id. */
 export const tabApply = defineCommand("tab.apply", (tx: Tx, input: { now: string; event: string; tabTemplate: string }) => {
   requireNow(tx, input);
-  const event = requireText(tx, input.event, "The engagement");
-  const found = tx.get("events", event);
-  if (!found || found._deleted) tx.fail("That engagement hasn't arrived on this computer yet.");
+  const found = liveEvent(tx, input.event);
   const template = tx.get("tabTemplates", requireText(tx, input.tabTemplate, "The tab template"));
   if (!template || template._deleted) tx.fail("That tab template has been removed.");
   return applyTab(tx, input.now, found, template, "hand");

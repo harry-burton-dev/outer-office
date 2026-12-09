@@ -19,8 +19,8 @@ interface Item {
 export function summaryItems(s: DaySummary): Item[] {
   const items: Item[] = [];
   if (s.clashes.hard) items.push({ key: "hard", icon: <TriangleAlertIcon />, short: String(s.clashes.hard), label: plural(s.clashes.hard, "clash", "clashes"), tone: "text-destructive" });
-  if (s.clashes.soft) items.push({ key: "soft", icon: <TriangleAlertIcon />, short: String(s.clashes.soft), label: plural(s.clashes.soft, "soft clash", "soft clashes"), tone: "text-amber-600 dark:text-amber-400" });
-  if (s.clashes.away) items.push({ key: "away", icon: <TriangleAlertIcon />, short: String(s.clashes.away), label: plural(s.clashes.away, "clash with time away", "clashes with time away"), tone: "text-sky-600 dark:text-sky-400" });
+  if (s.clashes.soft) items.push({ key: "soft", icon: <TriangleAlertIcon />, short: String(s.clashes.soft), label: plural(s.clashes.soft, "soft clash", "soft clashes"), tone: "text-warning" });
+  if (s.clashes.away) items.push({ key: "away", icon: <TriangleAlertIcon />, short: String(s.clashes.away), label: plural(s.clashes.away, "clash with time away", "clashes with time away"), tone: "text-info" });
   if (s.linkedOutside) items.push({ key: "outside", icon: <Link2OffIcon />, short: String(s.linkedOutside), label: plural(s.linkedOutside, "linked engagement outside its parent", "linked engagements outside their parent"), tone: "text-destructive" });
   if (s.placeChanges) items.push({ key: "place", icon: <MapPinIcon />, short: String(s.placeChanges), label: `${plural(s.placeChanges, "quick change", "quick changes")} of place`, tone: "text-muted-foreground" });
   if (s.longRun) items.push({ key: "run", icon: <AlarmClockIcon />, short: hours(s.longRun), label: `${hours(s.longRun)} without a break`, tone: "text-muted-foreground" });
@@ -31,12 +31,12 @@ export function summaryItems(s: DaySummary): Item[] {
 
 const CLASH_KEYS = new Set(["hard", "soft", "away"]);
 
-/** With onClashes, each clash count is a button that opens the clash wizard for the day (OUT-85). */
+/** With onClashes, each clash count is a button that opens Triage (OUT-85). */
 export function DaySummaryView({ summary, onClashes }: { summary: DaySummary; onClashes?: () => void }) {
   if (!hasWarnings(summary)) return null;
   const items = summaryItems(summary);
   return (
-    <ul className="mt-1 flex flex-wrap gap-x-1.5 gap-y-0.5 text-[0.6875rem] tabular-nums normal-case" aria-label="Day summary" data-day-summary="">
+    <ul className="ml-auto flex flex-wrap gap-x-1.5 font-mono gap-y-0.5 text-xs tabular-nums normal-case" aria-label="Day summary" data-day-summary="">
       {items.map((item) => {
         const content = (
           <>
@@ -46,14 +46,14 @@ export function DaySummaryView({ summary, onClashes }: { summary: DaySummary; on
           </>
         );
         return (
-          <li key={item.key} title={item.label} className={`flex items-center gap-0.5 [&_svg]:size-3 ${item.tone}`} data-summary={item.key}>
+          <li key={item.key} title={item.label} className={`flex items-center gap-0.5 [&_svg]:size-3.5 ${item.tone}`} data-summary={item.key}>
             {onClashes && CLASH_KEYS.has(item.key) ? (
               <button
                 type="button"
                 className="flex items-center gap-0.5 rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-                title={`${item.label}: open the clash wizard`}
+                title={`${item.label}: open Triage`}
                 onClick={(e) => { e.stopPropagation(); onClashes(); }}
-                data-open-wizard=""
+                data-open-triage=""
               >
                 {content}
               </button>

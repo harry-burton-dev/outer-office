@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 import { PLANTED_CLASHES, plantedDays } from "../import/testing/synthetic-diaries";
-import { childrenOf, clashes, clashesByEvent, linkedOutside, suggestedParent } from "./clashes";
+import { childrenOf, clashes, clashesByEvent, isMacro, linkedOutside, overviewParents, suggestedParent } from "./clashes";
 import { dateIn } from "./dates";
 import { ev, ov, plantedDiary, ZONE } from "./testing/rows";
 
@@ -22,6 +22,20 @@ describe("clashes", () => {
   test("touching ends don't clash; one inside another does; the clash begins at the later start", () => {
     const found = clashes([ev("a", at("09:00"), at("10:00")), ev("b", at("10:00"), at("11:00")), ev("c", at("10:15"), at("10:30"))], [], ZONE);
     expect(found).toEqual([{ first: "b", second: "c", severity: "hard", at: at("10:15") }]);
+  });
+
+  test("a busy engagement titled \"Hold …\" clashes softly; \"Holdings\" and a masked one stay hard", () => {
+    const events = [
+      ev("a", at("09:00"), at("10:00")), ev("b", at("09:30"), at("10:30"), { subject: "Hold: sector call" }),
+      ev("c", at("11:00"), at("12:00")), ev("d", at("11:30"), at("12:30"), { subject: "Holdings review" }),
+      ev("e", at("13:00"), at("14:00")), ev("f", at("13:30"), at("14:30"), { subject: "Hold", masked: true }),
+    ];
+    expect(pairs(clashes(events, [], ZONE))).toEqual([["a", "b", "soft"], ["c", "d", "hard"], ["e", "f", "hard"]]);
+  });
+
+  test("an engagement the office holds clashes softly, whatever Outlook shows", () => {
+    const events = [ev("a", at("09:00"), at("10:00")), ev("b", at("09:30"), at("10:30"))];
+    expect(pairs(clashes(events, [ov("b", { held: true })], ZONE))).toEqual([["a", "b", "soft"]]);
   });
 
   test("only the same principal's engagements clash", () => {
@@ -137,5 +151,55 @@ describe("suggested links", () => {
     expect(suggestedParent(speech, [visit, speech], [ov("speech", { parent: "visit" })], ZONE)).toBeUndefined();
     const big = ev("big", at("12:00"), at("18:00"));
     expect(suggestedParent(visit, [big, visit, speech], [ov("speech", { parent: "visit" })], ZONE)).toBeUndefined();
+  });
+});
+
+describe("overview containers (OUT-85)", () => {
+  const visit = ev("visit", at("14:00"), at("18:00"), { subject: "Visit: regional office" });
+  const audit = ev("audit", at("15:00"), at("16:30"));
+  const call = ev("call", at("09:00"), at("09:30"));
+  const workshop = ev("workshop", at("08:30"), at("10:00"));
+
+  test("an anchor is three hours or longer, or a visit or travel", () => {
+    expect([visit, audit, ev("away", at("09:00"), at("12:00")), ev("t", at("09:00"), at("09:30"), { subject: "Travel to Leeds" })].map(isMacro)).toEqual([true, false, true, true]);
+  });
+
+  test("a meeting inside an anchor goes inside it automatically; inside anything else only when it suggests it belongs", () => {
+    const prep = ev("prep", at("09:00"), at("09:30"), { subject: "Workshop prep" });
+    const sameRoom = ev("room", at("09:30"), at("09:45"), { location: "Room 1" });
+    const inRoom = { ...workshop, location: "Room 1" };
+    expect([...overviewParents([visit, audit, call, inRoom, prep, sameRoom], [], ZONE)]).toEqual([["audit", "visit"], ["prep", "workshop"], ["room", "workshop"]]);
+  });
+
+  test("a meeting merely overlapping inside another, and anything inside a hold, stays its own block", () => {
+    const roundtable = ev("roundtable", at("09:30"), at("11:30"), { subject: "Roundtable: skills" });
+    const investor = ev("investor", at("09:30"), at("10:30"), { subject: "Investor call" });
+    const hold = ev("hold", at("13:00"), at("17:00"), { subject: "Hold: sector visit" });
+    const inHold = ev("x", at("14:00"), at("14:30"), { subject: "Sector visit prep" });
+    expect(overviewParents([roundtable, investor, hold, inHold], [], ZONE).size).toBe(0);
+    const sameRoom = [{ ...roundtable, end: at("11:00"), location: "Board room" }, { ...investor, location: "Board room" }];
+    expect(overviewParents(sameRoom, [], ZONE).size).toBe(0);
+    expect(overviewParents([{ ...visit, showAs: "busy" }, audit], [ov("visit", { held: true })], ZONE).size).toBe(0);
+  });
+
+  test("a linked parent wins, and containers go one level deep", () => {
+    const day = ev("day", at("08:00"), at("19:00"));
+    const parents = overviewParents([{ ...day, subject: "Away day" }, visit, audit, workshop, call], [ov("call", { parent: "workshop" })], ZONE);
+    expect(parents.get("visit")).toBe("day");
+    expect(parents.get("audit")).toBe("day");
+    expect(parents.get("call")).toBe("day");
+    expect(parents.has("day")).toBe(false);
+  });
+
+  test("only the same principal's anchor starting the same day holds a meeting", () => {
+    const theirs = { ...visit, principal: "q" };
+    const overnight = ev("night", at("20:00", "2026-11-24"), at("12:00"), { subject: "Travel to Leeds" });
+    const tea = ev("tea", at("15:00"), at("15:30"));
+    expect(overviewParents([theirs, overnight, call, tea], [], ZONE).size).toBe(0);
+    expect(overviewParents([theirs, { ...tea, principal: "q" }], [], ZONE).get("tea")).toBe("visit");
+  });
+
+  test("an overlap that is not wholly inside stays its own block", () => {
+    expect(overviewParents([visit, ev("late", at("17:30"), at("18:30"))], [], ZONE).size).toBe(0);
   });
 });

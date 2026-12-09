@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 import {
-  binTasks, eventsForPrincipal, hasAckedPrivacy, inboxTasks, isViewer, projectTasks, todayTasks,
+  binTasks, eventsForPrincipal, hasAckedPrivacy, inboxTasks, isViewer, MASKED_TITLE, projectTasks, titleOf, todayTasks,
   type Event, type Overlay, type Person, type Section, type Task,
 } from "./selectors";
 
@@ -86,5 +86,13 @@ describe("isViewer and hasAckedPrivacy", () => {
     expect(hasAckedPrivacy(people, "user-a")).toBe(true);
     expect(hasAckedPrivacy(people, "user-b")).toBe(false);
     expect(hasAckedPrivacy([], "user-a")).toBe(false);
+  });
+});
+
+describe("titleOf", () => {
+  test("a masked event shows only that it is busy; a blank subject is Untitled", () => {
+    expect(titleOf(ev("a", { subject: "  Board  " }))).toBe("Board");
+    expect(titleOf(ev("b", { subject: "Secret", masked: true }))).toBe(MASKED_TITLE);
+    expect(titleOf(ev("c", { subject: " " }))).toBe("Untitled");
   });
 });

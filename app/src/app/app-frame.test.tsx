@@ -11,20 +11,33 @@ afterEach(cleanupApp);
 const nav = () => screen.getByRole("navigation", { name: "Main" });
 const navItem = (name: string) => within(nav()).getByRole("button", { name });
 const heading = (name: string) => screen.getByRole("heading", { name });
+const subTabList = () => screen.getByRole("tablist", { name: "Calendar" });
+const subTab = (name: string) => within(subTabList()).getByRole("tab", { name });
+const subTabs = () => within(subTabList()).getAllByRole("tab").map((t) => t.textContent);
 
 test("navigating from the sidebar changes the screen and marks the item active", async () => {
   await renderApp({ seed: (s) => { s.principal("PRINCIPAL-A"); s.ackPrivacy(); }, children: <><AppFrame /><AppProbe /></> });
   expect(heading("Calendar")).toBeTruthy();
   expect(navItem("Calendar").getAttribute("aria-current")).toBe("page");
 
-  fireEvent.click(navItem("Log"));
-  expect(heading("Log")).toBeTruthy();
-  expect(navItem("Log").getAttribute("aria-current")).toBe("page");
+  fireEvent.click(navItem("Inbox"));
   expect(navItem("Calendar").getAttribute("aria-current")).toBeNull();
+  fireEvent.click(navItem("Calendar"));
 
   fireEvent.click(navItem("Inbox"));
   expect(probe().screen).toBe("inbox");
   expect(heading("Inbox")).toBeTruthy();
+});
+
+test("the principal's screens are sub-tabs of Calendar, which stays marked in the sidebar", async () => {
+  await renderApp({ seed: (s) => { s.principal("PRINCIPAL-A"); s.ackPrivacy(); }, children: <><AppFrame /><AppProbe /></> });
+  expect(within(nav()).queryByRole("button", { name: "Log" })).toBeNull();
+  expect(subTabs()).toEqual(["Calendar", "Triage", "Schedule Update", "Series", "Import", "Log", "Print"]);
+  fireEvent.click(subTab("Log"));
+  expect(probe().screen).toBe("log");
+  expect(heading("Log")).toBeTruthy();
+  expect(subTab("Log").getAttribute("aria-selected")).toBe("true");
+  expect(navItem("Calendar").getAttribute("aria-current")).toBe("page");
 });
 
 test("the shared project appears under Tasks by name", async () => {
@@ -43,6 +56,14 @@ test("with no shared project yet, Tasks still lists Project, which offers to cre
   expect(screen.getByRole("button", { name: "Create the shared project" })).toBeTruthy();
 });
 
+/** Chooses a principal in the top bar's switch. */
+async function choosePrincipal(code: string) {
+  fireEvent.click(screen.getByRole("combobox", { name: "Principal" }));
+  const option = await screen.findByRole("option", { name: code });
+  fireEvent.pointerDown(option);
+  fireEvent.click(option);
+}
+
 test("the principal switch changes the chosen principal", async () => {
   let b = "";
   await renderApp({
@@ -52,10 +73,9 @@ test("the principal switch changes the chosen principal", async () => {
     },
     children: <><AppFrame /><AppProbe /></>,
   });
-  const switcher = screen.getByRole("group", { name: "Principal" });
-  expect(within(switcher).getByRole("button", { name: "PRINCIPAL-A" }).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByRole("combobox", { name: "Principal" }).textContent).toContain("PRINCIPAL-A");
 
-  fireEvent.click(within(switcher).getByRole("button", { name: "PRINCIPAL-B" }));
+  await choosePrincipal("PRINCIPAL-B");
 
   expect(probe().principalId).toBe(b);
   expect(within(nav()).getByText("PRINCIPAL-B")).toBeTruthy();
@@ -63,7 +83,7 @@ test("the principal switch changes the chosen principal", async () => {
 
 test("with one principal there is no switch, but the group is labelled with its code", async () => {
   await renderApp({ seed: (s) => s.principal("PRINCIPAL-A") });
-  expect(screen.queryByRole("group", { name: "Principal" })).toBeNull();
+  expect(screen.queryByRole("combobox", { name: "Principal" })).toBeNull();
   expect(within(nav()).getByText("PRINCIPAL-A")).toBeTruthy();
 });
 
@@ -77,7 +97,7 @@ test("when the chosen principal is made inactive the choice falls back to the fi
     },
     children: <><AppFrame /><AppProbe /></>,
   });
-  fireEvent.click(screen.getByRole("button", { name: "PRINCIPAL-B" }));
+  await choosePrincipal("PRINCIPAL-B");
   expect(probe().principalId).toBe(b);
 
   app.seed.run(principalSave, { now: NOW, id: b, active: false });
@@ -132,7 +152,7 @@ test("with no principals the principal screens point to the admin page and task 
   expect(screen.getByText("No principals yet")).toBeTruthy();
   expect(screen.getByText("Add them in the admin page.")).toBeTruthy();
 
-  fireEvent.click(navItem("Import"));
+  fireEvent.click(navItem("Calendar"));
   expect(screen.getByText("No principals yet")).toBeTruthy();
 
   fireEvent.click(navItem("Today"));
@@ -144,8 +164,9 @@ test("Add task is the primary button only on the task screens", async () => {
   await renderApp({ seed: (s) => { s.principal("PRINCIPAL-A"); s.ackPrivacy(); s.run(projectSave, { now: NOW, name: "Office work" }); } });
   const addTask = () => screen.getByRole("button", { name: "Add task" });
   const isPrimary = () => addTask().className.includes("bg-primary text-primary-foreground");
+  fireEvent.click(navItem("Calendar"));
   for (const item of ["Calendar", "Import", "Log"]) {
-    fireEvent.click(navItem(item));
+    fireEvent.click(subTab(item));
     expect(isPrimary(), item).toBe(false);
     expect(addTask().className, item).toContain("border-border");
   }

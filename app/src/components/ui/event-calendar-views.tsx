@@ -130,9 +130,8 @@ export function EventCalendarViews({
 
 blockEventClass={(info) => cn(
   // A quiet surface lightly tinted by its colour; the colour itself is the bar the diary draws.
-  'group relative print:bg-white bg-[color-mix(in_oklab,var(--fc-event-color)_14%,var(--background))]',
-  // On dark, colour mixed into black turns muddy (amber goes brown), so the fill stays grey and the bar carries it.
-  'dark:bg-[color-mix(in_oklab,var(--fc-event-color)_6%,var(--muted))]',
+  // The page colour underneath: the diary lays its tone (firm, hold, clash) over it, and the tag colour is the bar.
+  'group relative overflow-hidden print:bg-white bg-background',
   'motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-300',
   'motion-safe:transition-[background-color,box-shadow] motion-safe:duration-150',
   info.isInteractive && 'hover:bg-[color-mix(in_oklab,var(--fc-event-color)_22%,var(--background))] dark:hover:bg-[color-mix(in_oklab,var(--fc-event-color)_10%,var(--accent))] hover:shadow-sm hover:z-10',
@@ -245,7 +244,7 @@ blockEventClass={(info) => cn(
       )}
       dayHeaderInnerClass={(info) => cn(
         info.isToday && info.level && 'relative',
-        'p-2 flex flex-col',
+        'p-2 flex flex-wrap items-baseline gap-x-1.5',
         info.hasNavLink && 'hover:bg-foreground/5 -outline-offset-3',
       )}
       dayHeaderContent={(info) => (
@@ -256,13 +255,16 @@ blockEventClass={(info) => cn(
           {info.dayNumberText && (
             <div
               className={cn(
-                info.isToday && 'font-bold',
-                info.isNarrow ? 'text-base' : 'text-lg',
+                'font-semibold',
+                info.isNarrow ? 'text-sm' : 'text-base',
               )}
             >{info.dayNumberText}</div>
           )}
           {info.weekdayText && (
-            <div className="text-xs font-medium text-muted-foreground">{info.weekdayText}</div>
+            <div className="text-sm font-semibold">{info.weekdayText}</div>
+          )}
+          {info.isToday && !info.isNarrow && (
+            <div className="text-xs font-semibold uppercase text-primary">Today</div>
           )}
           {dayHeaderExtra && !info.inPopover && dayHeaderExtra(info.date)}
         </>

@@ -28,7 +28,7 @@ function openingDate(today: string): string {
   return today;
 }
 
-function useSheetDays(principalId: string, from: string, days: number) {
+function useSheetDays(principalId: string, from: string, days: number, overview: boolean) {
   const { timezone } = useApp();
   const { nameOf } = usePeople();
   const events = useRecords("events");
@@ -38,8 +38,8 @@ function useSheetDays(principalId: string, from: string, days: number) {
   const tasks = useRecords("tasks");
   const tags = useRecords("tags");
   return useMemo(
-    () => sheetDays({ principal: principalId, from, days, zone: timezone, events, overlays, cards, templates, tasks, tags, nameOf }),
-    [principalId, from, days, timezone, events, overlays, cards, templates, tasks, tags, nameOf],
+    () => sheetDays({ principal: principalId, from, days, zone: timezone, events, overlays, cards, templates, tasks, tags, nameOf, overview }),
+    [principalId, from, days, timezone, events, overlays, cards, templates, tasks, tags, nameOf, overview],
   );
 }
 
@@ -65,12 +65,15 @@ export function rangeOf(kind: SheetKind, date: string): { from: string; days: nu
 const weekDays = (days: readonly SheetDay[]): SheetDay[] => days.filter((d, i) => i < 5 || d.entries.length > 0);
 
 export function PrintScreen({ principalId }: { principalId: string }) {
-  const { today, timezone } = useApp();
+  const { today, timezone, diaryDate, setDiaryDate } = useApp();
   const principal = useRecord("principals", principalId);
   const [kind, setKind] = useState<SheetKind>("day");
-  const [date, setDate] = useState(() => openingDate(today));
+  // The day the calendar views show, when one was chosen there; otherwise the day a sheet usually wants.
+  const date = diaryDate ?? openingDate(today);
+  const setDate = (next: string) => setDiaryDate(next);
   const range = rangeOf(kind, date);
-  const days = useSheetDays(principalId, range.from, range.days);
+  const [overview, setOverview] = useState(false);
+  const days = useSheetDays(principalId, range.from, range.days, overview);
   const who = principal && !principal._deleted ? [principal.code, principal.title].filter(Boolean).join(" · ") : "";
   const dateLabel = KINDS.find((k) => k.value === kind)?.date ?? "Day";
   return (
@@ -90,6 +93,8 @@ export function PrintScreen({ principalId }: { principalId: string }) {
             <Label htmlFor="print-date">{dateLabel}</Label>
             <Input id="print-date" type="date" className="w-44" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
           </div>
+          <Button variant={overview ? "secondary" : "outline"} aria-pressed={overview} onClick={() => setOverview(!overview)}
+            title="Anchors hold the meetings inside them; three or more in a half hour collapse into +N clashes">Overview</Button>
         </div>
       </div>
       <div data-print-sheet="" className="flex max-w-3xl flex-col gap-8 print:max-w-none">

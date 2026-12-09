@@ -1,7 +1,7 @@
 // Synthetic diary for the calendar spike, its from-disk check and its tests.
 // No real names. The UK clocks go back at 02:00 on Sunday 25 October 2026, so
 // 09:00 London is 08:00Z on Friday 23 October and 09:00Z on Monday 26 October.
-import type { DiaryEvent } from "../diary-calendar";
+import type { DiaryEvent } from "../diary-model";
 
 export const SPIKE_TIME_ZONE = "Europe/London";
 export const SPIKE_WEEK = "2026-10-26";

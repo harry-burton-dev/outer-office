@@ -110,12 +110,20 @@ test("switching principal does not change any task list", async () => {
   for (const list of ["Inbox", "Today"]) {
     fireEvent.click(within(nav).getByRole("button", { name: list }));
     const before = rowTitles();
-    fireEvent.click(screen.getByRole("button", { name: "PRINCIPAL-B" }));
+    await choosePrincipal("PRINCIPAL-B");
     expect(rowTitles()).toEqual(before);
     expect(before).toHaveLength(2);
-    fireEvent.click(screen.getByRole("button", { name: "PRINCIPAL-A" }));
+    await choosePrincipal("PRINCIPAL-A");
   }
 });
+
+/** Chooses a principal in the top bar's switch. */
+async function choosePrincipal(code: string) {
+  fireEvent.click(screen.getByRole("combobox", { name: "Principal" }));
+  const option = await screen.findByRole("option", { name: code });
+  fireEvent.pointerDown(option);
+  fireEvent.click(option);
+}
 
 function seedProject(s: Seeder): { project: string; section: string } {
   const project = s.run(projectSave, { now: NOW, name: "Office work" });

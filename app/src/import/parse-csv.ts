@@ -8,7 +8,7 @@
 // from its own start, subject and organizer, which a later CSV import of the
 // same row gives again. A moved meeting therefore reads as gone plus added.
 import type { ImportedEvent, StoredEvent } from "./types";
-import { eventKey } from "./types";
+import { compareEvents, eventKey } from "./types";
 import type { ParseOptions, ParseResult } from "./parse-ics";
 import { MASKED_SUBJECT } from "./event-fields";
 import { isValidTimeZone, toIso, wallClockToUtc } from "./zoned-time";
@@ -161,9 +161,6 @@ function readRow(row: Row, options: CsvParseOptions): { event: ImportedEvent; is
   };
   return { event: { uid: derivedUid(base), ...base }, isPrivate };
 }
-
-const compareEvents = (a: ImportedEvent, b: ImportedEvent): number =>
-  a.start.localeCompare(b.start) || a.uid.localeCompare(b.uid) || a.recurrenceId.localeCompare(b.recurrenceId);
 
 export function parseCsv(text: string, options: CsvParseOptions): ParseResult {
   const empty = (warning: string): ParseResult => ({

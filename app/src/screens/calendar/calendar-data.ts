@@ -1,12 +1,12 @@
 // Pure mapping from stored rows to what the diary shows: one DiaryEvent per
 // live, non-gone event, the marks on each, and the latest import line.
 import type { RowOf } from "@trellis/framework";
-import type { DiaryEvent } from "@/calendar/diary-calendar";
-import { eventsForPrincipal, type Event, type Overlay } from "@/domain/selectors";
+import type { DiaryEvent } from "@/calendar/diary-model";
+import { eventsForPrincipal, titleOf, type Event, type Overlay } from "@/domain/selectors";
 import { eventTags, type Tag } from "@/domain/tags";
 import { ARCHIVE_REASONS } from "@/domain/commands/overlay";
 import { LENS_COLOUR, lensFill, type Lens } from "@/domain/lenses";
-import { clashes, clashesByEvent, isInside, type ClashSeverity } from "@/domain/clashes";
+import { clashes, clashesByEvent, isHold, isInside, isMacro, overviewParents, type ClashSeverity } from "@/domain/clashes";
 
 export type Mark = "Move proposed" | "Proposed" | "New" | "Gone from Outlook" | "Archived" | `Archived: ${string}` | "Flagged" | "Moved" | "Quiet" | "Outside its parent" | "Suggested";
 export type Proposal = RowOf<"proposals">;
@@ -28,7 +28,6 @@ export const proposalIdOf = (entryId: string): string | undefined => (entryId.st
 export const eventIdOf = (entryId: string): string => (entryId.endsWith(GHOST) ? entryId.slice(0, -GHOST.length) : entryId);
 export type ImportRow = RowOf<"imports">;
 
-export const MASKED_TITLE = "Private, busy";
 export const MAX_MARKS = 2;
 export const DEFAULT_DAY_START = "08:00";
 export const DEFAULT_DAY_END = "18:00";
@@ -51,6 +50,8 @@ export interface EventFace {
   proposed?: boolean;
   /** Archived by the office: in the graveyard, and can be brought back. */
   archived?: boolean;
+  /** Provisional: shown as tentative in Outlook, held by the office, or titled "Hold …". */
+  hold?: boolean;
   /** On the Proposed layer: how much the live diary behind is veiled, 0 to 1. */
   veil?: number;
   /** Its worst clash and the titles it clashes with (OUT-84). Never on a quiet event. */
@@ -59,6 +60,8 @@ export interface EventFace {
   priority?: 1 | 2 | 3;
   /** The engagements linked under it, drawn inside its block, by start. */
   children?: readonly LinkedChild[];
+  /** In the Overview: an anchor (a visit, travel, three hours or more, or holding others), drawn as a faint container. */
+  macro?: boolean;
 }
 
 /** An engagement drawn inside its parent's block. */
@@ -77,7 +80,6 @@ export function marksFor(event: Event, overlay: Overlay | undefined): Mark[] {
   return all.filter((mark): mark is Mark => mark !== false).slice(0, MAX_MARKS);
 }
 
-export const titleOf = (event: Event): string => (event.masked === true ? MASKED_TITLE : event.subject?.trim() || "Untitled");
 
 export interface DiaryData {
   events: DiaryEvent[];
@@ -117,8 +119,8 @@ const graveyardOf = (events: readonly Event[], principal: string, overlayOf: Rea
     .filter((e) => !e._deleted && e.principal === principal && (e.gone === true || isArchived(overlayOf.get(e.id))))
     .sort((a, b) => (a.start ?? "").localeCompare(b.start ?? ""));
 
-/** A proposed new meeting as a diary event row, so it is drawn like the rest. */
-const asEvent = (p: Proposal): Event => ({
+/** A proposed new meeting as a diary event row, so it is drawn like the rest. It counts as busy whatever its Show as. */
+export const proposalAsEvent = (p: Proposal): Event => ({
   id: newId(p.id), _deleted: false, _conflicts: {}, principal: p.principal, start: p.start, end: p.end, allDay: p.allDay,
   subject: p.subject, location: p.location, categories: p.categories, importance: p.importance, sensitivity: p.sensitivity,
   requiredAttendees: p.requiredAttendees, optionalAttendees: p.optionalAttendees,
@@ -128,12 +130,13 @@ const asEvent = (p: Proposal): Event => ({
  * The diary on one layer, and each entry's face. Live: the principal's events, with any
  * that have a proposal ghosted where they are. Proposed: those events at their proposed
  * times, each with a ghost where it is now. Graveyard: the events gone from Outlook.
+ * With `overview`, meetings inside an anchor are drawn inside it as well as linked ones (overviewParents).
  */
-export function diaryData(events: readonly Event[], overlays: readonly Overlay[], principal: string, tags: readonly Tag[] = [], lensOn?: LensOn, layerOn: LayerOn = { layer: "live", proposals: [] }, zone = "UTC"): DiaryData {
+export function diaryData(events: readonly Event[], overlays: readonly Overlay[], principal: string, tags: readonly Tag[] = [], lensOn?: LensOn, layerOn: LayerOn = { layer: "live", proposals: [] }, zone = "UTC", overview = false): DiaryData {
   const overlayOf = new Map(overlays.filter((o) => !o._deleted).map((o) => [o.event ?? "", o]));
   const live = layerOn.proposals.filter((p) => !p._deleted && p.start && p.end);
   const proposalOf = new Map(live.filter((p) => p.kind !== "new" && p.event).map((p) => [p.event ?? "", p]));
-  const newOnes = live.filter((p) => p.kind === "new" && p.principal === principal).map(asEvent);
+  const newOnes = live.filter((p) => p.kind === "new" && p.principal === principal).map(proposalAsEvent);
   const { layer } = layerOn;
   const veil = layer === "proposed" ? 1 - Math.min(Math.max(layerOn.liveAlpha ?? 1, 0), 1) : 0;
   const base = layer === "graveyard"
@@ -150,8 +153,9 @@ export function diaryData(events: readonly Event[], overlays: readonly Overlay[]
   // A child sitting inside its parent is drawn inside the parent's block; one a sync moved outside stays a block of its own.
   const realById = new Map(real.map((e) => [e.id, e]));
   const childrenOf = new Map<string, LinkedChild[]>();
+  const autoParent = overview ? overviewParents(real, overlays, zone) : undefined;
   for (const e of real) {
-    const parent = realById.get(overlayOf.get(e.id)?.parent ?? "");
+    const parent = realById.get(autoParent ? autoParent.get(e.id) ?? "" : overlayOf.get(e.id)?.parent ?? "");
     if (!parent || !isInside(e, parent)) continue;
     childrenOf.set(parent.id, [...(childrenOf.get(parent.id) ?? []), { id: e.id, title: titleOf(e), start: e.start, end: e.end }]);
   }
@@ -173,12 +177,14 @@ export function diaryData(events: readonly Event[], overlays: readonly Overlay[]
     const layerMarks: Mark[] = e.masked === true ? [] : quiet ? ["Quiet"] : [...(outside(e) ? ["Outside its parent" as const] : []), ...marksFor(e, overlay)];
     const marks = [...lead, ...layerMarks].slice(0, MAX_MARKS);
     const face: EventFace = { title: titleOf(e), marks, tags: own, ownTags: overlay?.tags ?? "", ghost, proposed, archived };
+    if (isHold(e, overlay)) face.hold = true;
     const clash = ghost ? undefined : clashOf.get(e.id);
     if (clash) face.clash = { severity: clash.severity, with: clash.with.map((other: string) => titleOf(realById.get(other) ?? e)) };
     const priority = overlay?.priority;
     if (e.masked !== true && !quiet && (priority === 1 || priority === 2 || priority === 3)) face.priority = priority;
     const children = ghost ? undefined : childrenOf.get(e.id);
     if (children) face.children = children;
+    if (overview && (children || isMacro(e))) face.macro = true;
     // The slider veils the live diary behind the proposals, not the proposals themselves.
     if (veil > 0 && !proposed) face.veil = veil;
     return [e.id, face];

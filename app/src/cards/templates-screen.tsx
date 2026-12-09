@@ -7,6 +7,7 @@ import { useCommand, useRecords } from "@trellis/framework";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
+import { ConfirmRemove } from "@/components/confirm-remove";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -24,12 +25,17 @@ import { ShapeIcon } from "./shape-icon";
 
 const DESCRIPTION = "Cards you add to meetings, such as a point of contact or a dial-in. Each has a shape that shows on the meeting, and a form. The shape fills in once the required fields are done.";
 
+/** The last command's error, cleared when one succeeds. */
+function useCheck() {
+  const [error, setError] = useState("");
+  return { error, check: (result: { ok: boolean; error?: string }) => (setError(result.ok ? "" : result.error ?? ""), result.ok) };
+}
+
 function useTemplates() {
   const { now } = useApp();
   const save = useCommand(commands.templateSave);
   const remove = useCommand(commands.templateRemove);
-  const [error, setError] = useState("");
-  const check = (result: { ok: boolean; error?: string }) => (setError(result.ok ? "" : result.error ?? ""), result.ok);
+  const { error, check } = useCheck();
   return {
     error,
     add: (name: string) => check(save({ now, name })),
@@ -54,6 +60,35 @@ function ShapePicker({ shape, onPick, disabled }: { shape: string | undefined; o
       </DropdownMenuContent>
     </DropdownMenu>
   );
+}
+
+/** A template's shape, its name (edited in place) and its Remove button. */
+function TemplateHeader({ template, run, readOnly, heading: Heading, nameLabel }: {
+  template: { id: string; name?: string; shape?: string }; run: { save(id: string, change: { name?: string; shape?: string }): boolean; remove(id: string): boolean };
+  readOnly: boolean; heading: "h2" | "h3"; nameLabel: string;
+}) {
+  const [name, setName] = useState<string | null>(null);
+  const saveName = () => {
+    if (name !== null && name.trim() !== "" && name !== template.name) run.save(template.id, { name });
+    setName(null);
+  };
+  return (
+    <div className="flex items-center gap-2">
+      <ShapePicker shape={template.shape} disabled={readOnly} onPick={(shape) => run.save(template.id, { shape })} />
+      {readOnly ? <Heading className="flex-1 font-medium">{template.name}</Heading> : (
+        <Input aria-label={nameLabel} className="flex-1 font-medium" value={name ?? template.name ?? ""} onChange={(e) => setName(e.target.value)} onBlur={saveName}
+          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
+      )}
+      {!readOnly && <ConfirmRemove render={<Button variant="ghost" size="icon" aria-label={`Remove ${template.name}`} />} title={`Remove ${template.name ?? "this template"}?`} description="Cards and tabs already made from it stay." onConfirm={() => run.remove(template.id)}><Trash2 /></ConfirmRemove>}
+    </div>
+  );
+}
+
+/** The list with item i moved one place up (-1) or down (1). */
+function swap<T>(list: readonly T[], i: number, by: -1 | 1): T[] {
+  const next = [...list];
+  [next[i], next[i + by]] = [next[i + by]!, next[i]!];
+  return next;
 }
 
 const newField = (): TemplateField => ({ id: Math.random().toString(36).slice(2, 10), label: "", type: "text", required: false });
@@ -82,29 +117,13 @@ function FieldRow({ field, onChange, onMove, onRemove, first, last }: {
 function TemplateEditor({ template, run, readOnly }: { template: Template; run: Run; readOnly: boolean }) {
   const saved = fieldsOf(template.fields);
   const [draft, setDraft] = useState<TemplateField[] | null>(null);
-  const [name, setName] = useState<string | null>(null);
   const fields = draft ?? saved;
   const dirty = draft !== null;
   const change = (i: number, field: TemplateField) => setDraft(fields.map((f, j) => (j === i ? field : f)));
-  const move = (i: number, by: -1 | 1) => {
-    const next = [...fields];
-    [next[i], next[i + by]] = [next[i + by]!, next[i]!];
-    setDraft(next);
-  };
-  const saveName = () => {
-    if (name !== null && name.trim() !== "" && name !== template.name) run.save(template.id, { name });
-    setName(null);
-  };
+  const move = (i: number, by: -1 | 1) => setDraft(swap(fields, i, by));
   return (
     <section className="flex flex-col gap-3 rounded-xl border p-4" aria-label={template.name}>
-      <div className="flex items-center gap-2">
-        <ShapePicker shape={template.shape} disabled={readOnly} onPick={(shape) => run.save(template.id, { shape })} />
-        {readOnly ? <h2 className="flex-1 font-medium">{template.name}</h2> : (
-          <Input aria-label="Template name" className="flex-1 font-medium" value={name ?? template.name ?? ""} onChange={(e) => setName(e.target.value)} onBlur={saveName}
-            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
-        )}
-        {!readOnly && <Button variant="ghost" size="icon" aria-label={`Remove ${template.name}`} onClick={() => run.remove(template.id)}><Trash2 /></Button>}
-      </div>
+      <TemplateHeader template={template} run={run} readOnly={readOnly} heading="h2" nameLabel="Template name" />
       {readOnly ? (
         <ul className="flex flex-col gap-1 text-sm">{saved.map((f) => <li key={f.id}>{f.label}{f.required && " *"}</li>)}</ul>
       ) : (
@@ -130,8 +149,7 @@ function useTabTemplates() {
   const { now } = useApp();
   const save = useCommand(commands.tabTemplateSave);
   const remove = useCommand(commands.tabTemplateRemove);
-  const [error, setError] = useState("");
-  const check = (result: { ok: boolean; error?: string }) => (setError(result.ok ? "" : result.error ?? ""), result.ok);
+  const { error, check } = useCheck();
   return {
     error,
     add: (name: string) => check(save({ now, name })),
@@ -221,31 +239,15 @@ function Usage({ usage }: { usage: TabUsage | undefined }) {
 }
 
 function TabTemplateEditor({ template, cardTemplates, run, readOnly, usage }: { template: TabTemplate; cardTemplates: readonly Template[]; run: TabRun; readOnly: boolean; usage: TabUsage | undefined }) {
-  const [name, setName] = useState<string | null>(null);
   const cards = cardTemplatesOf(template.cards);
   const nameOf = (id: string) => cardTemplates.find((t) => t.id === id)?.name ?? "Removed template";
   const shapeOf = (id: string) => cardTemplates.find((t) => t.id === id)?.shape;
   const setCards = (next: string[]) => run.save(template.id, { cards: next });
-  const move = (i: number, by: -1 | 1) => {
-    const next = [...cards];
-    [next[i], next[i + by]] = [next[i + by]!, next[i]!];
-    setCards(next);
-  };
-  const saveName = () => {
-    if (name !== null && name.trim() !== "" && name !== template.name) run.save(template.id, { name });
-    setName(null);
-  };
+  const move = (i: number, by: -1 | 1) => setCards(swap(cards, i, by));
   const addable = cardTemplates.filter((t) => !cards.includes(t.id));
   return (
     <section className="flex flex-col gap-3 rounded-xl border p-4" aria-label={template.name}>
-      <div className="flex items-center gap-2">
-        <ShapePicker shape={template.shape} disabled={readOnly} onPick={(shape) => run.save(template.id, { shape })} />
-        {readOnly ? <h3 className="flex-1 font-medium">{template.name}</h3> : (
-          <Input aria-label="Tab name" className="flex-1 font-medium" value={name ?? template.name ?? ""} onChange={(e) => setName(e.target.value)} onBlur={saveName}
-            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
-        )}
-        {!readOnly && <Button variant="ghost" size="icon" aria-label={`Remove ${template.name}`} onClick={() => run.remove(template.id)}><Trash2 /></Button>}
-      </div>
+      <TemplateHeader template={template} run={run} readOnly={readOnly} heading="h3" nameLabel="Tab name" />
       <Usage usage={usage} />
       <TriggerPicker template={template} run={run} readOnly={readOnly} />
       {cards.length === 0 && <p className="text-sm text-muted-foreground">No cards yet.</p>}
@@ -324,7 +326,7 @@ export function TemplatesScreen() {
       )}
       <section aria-label="Tabs" className="mt-4 flex flex-col gap-4">
         <div>
-          <h2 className="text-lg font-semibold">Tabs</h2>
+          <h2 className="text-base font-medium">Tabs</h2>
           <p className="text-sm text-muted-foreground">{TABS_DESCRIPTION}</p>
         </div>
         {!isViewer && <AddByName label="New tab" placeholder="New tab, e.g. Board meeting" button="Add tab" onAdd={tabRun.add} />}

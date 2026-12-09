@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useCommand, useRecord, useRecords } from "@trellis/framework";
 import { Copy, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ConfirmRemove } from "@/components/confirm-remove";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { CardForm } from "@/cards/card-form";
 import { ShapeIcon } from "@/cards/shape-icon";
@@ -18,8 +19,7 @@ import { formatDay } from "@/domain/dates";
 import { SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useApp } from "@/app/app-state";
-import type { Event } from "@/domain/selectors";
-import { titleOf } from "@/screens/calendar/calendar-data";
+import { titleOf, type Event } from "@/domain/selectors";
 import { OverviewTab } from "./engagement/overview-tab";
 import { PrepTab } from "./engagement/prep-tab";
 import { useOverlay } from "./engagement/use-overlay";
@@ -35,6 +35,20 @@ interface EngagementBodyProps {
   event: Event;
 }
 
+/** One labelled group of the Add menu: a template per item, with its shape. */
+function TemplateGroup({ label, templates, disabled, onPick }: { label: string; templates: readonly { id: string; name?: string; shape?: string }[]; disabled?(id: string): boolean; onPick(id: string): void }) {
+  return (
+    <DropdownMenuGroup>
+      <DropdownMenuLabel>{label}</DropdownMenuLabel>
+      {templates.map((t) => (
+        <DropdownMenuItem key={t.id} disabled={disabled?.(t.id)} onClick={() => onPick(t.id)}>
+          <ShapeIcon shape={t.shape} />{t.name}
+        </DropdownMenuItem>
+      ))}
+    </DropdownMenuGroup>
+  );
+}
+
 function AddCard({ event, onAdded }: { event: string; onAdded(id: string): void }) {
   const { now, go } = useApp();
   const add = useCommand(commands.cardAdd);
@@ -48,25 +62,11 @@ function AddCard({ event, onAdded }: { event: string; onAdded(id: string): void 
       <DropdownMenuContent className="w-56">
         {templates.length === 0 && <DropdownMenuItem onClick={() => go("templates")}>Make a template…</DropdownMenuItem>}
         {tabTemplates.length > 0 && (
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>Tabs</DropdownMenuLabel>
-            {tabTemplates.map((t) => (
-              <DropdownMenuItem key={t.id} disabled={onEvent.has(t.id)} onClick={() => { const r = apply({ now, event, tabTemplate: t.id }); if (r.ok) onAdded(r.value); }}>
-                <ShapeIcon shape={t.shape} />{t.name}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuGroup>
+          <TemplateGroup label="Tabs" templates={tabTemplates} disabled={(id) => onEvent.has(id)} onPick={(id) => { const r = apply({ now, event, tabTemplate: id }); if (r.ok) onAdded(r.value); }} />
         )}
         {tabTemplates.length > 0 && templates.length > 0 && <DropdownMenuSeparator />}
         {templates.length > 0 && (
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>Cards</DropdownMenuLabel>
-            {templates.map((t) => (
-              <DropdownMenuItem key={t.id} onClick={() => { const r = add({ now, event, template: t.id }); if (r.ok) onAdded(r.value); }}>
-                <ShapeIcon shape={t.shape} />{t.name}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuGroup>
+          <TemplateGroup label="Cards" templates={templates} onPick={(id) => { const r = add({ now, event, template: id }); if (r.ok) onAdded(r.value); }} />
         )}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -103,7 +103,7 @@ function TabBody({ tab, template, cards, templates }: { tab: Tab; template: TabT
         <div className="flex flex-wrap items-center gap-2 rounded-lg border p-2 text-sm" role="status">
           <span className="flex-1">The tag or category that added this tab has gone. It has notes in it, so it was kept.</span>
           {!isViewer && <Button variant="outline" size="sm" onClick={() => keep({ now, id: tab.id })}>Keep</Button>}
-          {!isViewer && <Button variant="ghost" size="sm" onClick={() => remove({ now, id: tab.id })}>Remove</Button>}
+          {!isViewer && <ConfirmRemove render={<Button variant="ghost" size="sm" />} title="Remove this tab?" description="Every card on it goes too, with any notes typed in them." onConfirm={() => remove({ now, id: tab.id })}>Remove</ConfirmRemove>}
         </div>
       )}
       {!isViewer && <CopyFromLastTime tab={tab} templates={templates} />}
@@ -117,7 +117,7 @@ function TabBody({ tab, template, cards, templates }: { tab: Tab; template: TabT
       {cards.map((card) => (
         <CardForm key={card.id} card={card} titled template={templates.find((t) => t.id === card.template && !t._deleted)} />
       ))}
-      {!isViewer && <Button variant="ghost" size="sm" className="self-start" onClick={() => remove({ now, id: tab.id })}><Trash2 />Remove tab</Button>}
+      {!isViewer && <ConfirmRemove render={<Button variant="ghost" size="sm" className="self-start" />} title="Remove this tab?" description="Every card on it goes too, with any notes typed in them." onConfirm={() => remove({ now, id: tab.id })}><Trash2 />Remove tab</ConfirmRemove>}
     </div>
   );
 }

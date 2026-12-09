@@ -1,5 +1,6 @@
 // `npm run harness`: the real diary screen on synthetic events in this week, served by Vite
 // at http://localhost:5199, to see and drive the calendar in a browser (Playwright or by hand).
+// `npm run live`: the same server, opening /?app: the whole app on three synthetic diaries, with no passport or folder.
 // Not shipped. The bundled build can't be used for this: the `cn` package breaks when bundled into one file outside the app build.
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";

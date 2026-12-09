@@ -2,9 +2,7 @@
 // users table, with a mode select saved through people.setMode on change.
 import type { AdminPanel, AdminPanelContext } from "@trellis/framework";
 import { commands, type PersonMode } from "@/domain/commands";
-import { named, nowIso, statusLine, textOf } from "./form";
-
-type Say = (text: string) => void;
+import { messages, named, nowIso, type Say, textOf } from "./form";
 
 interface UserRow {
   readonly id: string;
@@ -48,13 +46,7 @@ function rowFor(ctx: AdminPanelContext, row: UserRow, done: Say, say: Say): HTML
 
 function render(ctx: AdminPanelContext, notice: { text: string }): Node[] {
   const { el } = ctx;
-  const status = statusLine(el, notice.text);
-  notice.text = "";
-  const say: Say = (text) => void (status.textContent = text);
-  const done: Say = (text) => {
-    notice.text = text;
-    ctx.refresh();
-  };
+  const { status, say, done } = messages(ctx, notice);
   const rows = userRows(ctx);
   const body = rows.length ? rows.map((row) => rowFor(ctx, row, done, say)) : [el("tr", {}, el("td", { className: "muted", colSpan: 3 }, "No users yet. Invite them on this page."))];
   return [
