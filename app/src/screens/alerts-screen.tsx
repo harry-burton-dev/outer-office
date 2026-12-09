@@ -4,6 +4,7 @@
 import { useMemo, useState } from "react";
 import { useRecords } from "@trellis/framework";
 import { Button } from "@/components/ui/button";
+import { ConfirmRemove } from "@/components/confirm-remove";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -179,7 +180,7 @@ function OwnRules() {
                   <span className="text-sm text-muted-foreground">
                     {base?.label ?? r.condition} · {where}{params.amount !== undefined && base?.amount ? ` · ${params.amount} ${base.amount.unit}` : ""} · {r.lane === "needs" ? "needs you" : "for information"}
                   </span>
-                  <Button variant="ghost" size="sm" className="ml-auto" onClick={() => remove.run({ id: r.id })}>Remove</Button>
+                  <ConfirmRemove render={<Button variant="ghost" size="sm" className="ml-auto" />} title={`Remove ${r.name ?? "this rule"}?`} description="It stops raising alerts." onConfirm={() => remove.run({ id: r.id })}>Remove</ConfirmRemove>
                 </div>
                 <Preview rule={ownRuleId(r)} />
               </li>

@@ -2,6 +2,7 @@
 import { useCommand } from "@trellis/framework";
 import { RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ConfirmRemove } from "@/components/confirm-remove";
 import { Switch } from "@/components/ui/switch";
 import { Field } from "@/app/ui";
 import { useApp } from "@/app/app-state";
@@ -59,7 +60,7 @@ export function CardForm({ card, template, titled = false }: { card: Card; templ
         {titled && <span className="font-medium text-foreground">{template?.name ?? "Removed template"}</span>}
         <span className="flex-1">{`${progress.done} of ${progress.total} done`}{!template && " · its template has been removed"}</span>
         {!isViewer && !titled && cardIsBehind(card, template) && <Button variant="ghost" size="sm" onClick={() => update({ now, id: card.id })}><RefreshCw />Update to the latest</Button>}
-        {!isViewer && <Button variant="ghost" size="sm" onClick={() => remove({ now, id: card.id })}><Trash2 />Remove card</Button>}
+        {!isViewer && <ConfirmRemove render={<Button variant="ghost" size="sm" />} title={`Remove ${template?.name ?? "this card"}?`} description="Its notes and ticks go with it." onConfirm={() => remove({ now, id: card.id })}><Trash2 />Remove card</ConfirmRemove>}
       </div>
       {fields.map((f) => (
         <Value key={`${card.id}-${f.id}`} field={f} value={values[f.id] ?? ""} readOnly={isViewer} onSave={(v) => set({ now, id: card.id, values: { [f.id]: v } })} />

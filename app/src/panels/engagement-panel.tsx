@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useCommand, useRecord, useRecords } from "@trellis/framework";
 import { Copy, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ConfirmRemove } from "@/components/confirm-remove";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { CardForm } from "@/cards/card-form";
 import { ShapeIcon } from "@/cards/shape-icon";
@@ -102,7 +103,7 @@ function TabBody({ tab, template, cards, templates }: { tab: Tab; template: TabT
         <div className="flex flex-wrap items-center gap-2 rounded-lg border p-2 text-sm" role="status">
           <span className="flex-1">The tag or category that added this tab has gone. It has notes in it, so it was kept.</span>
           {!isViewer && <Button variant="outline" size="sm" onClick={() => keep({ now, id: tab.id })}>Keep</Button>}
-          {!isViewer && <Button variant="ghost" size="sm" onClick={() => remove({ now, id: tab.id })}>Remove</Button>}
+          {!isViewer && <ConfirmRemove render={<Button variant="ghost" size="sm" />} title="Remove this tab?" description="Every card on it goes too, with any notes typed in them." onConfirm={() => remove({ now, id: tab.id })}>Remove</ConfirmRemove>}
         </div>
       )}
       {!isViewer && <CopyFromLastTime tab={tab} templates={templates} />}
@@ -116,7 +117,7 @@ function TabBody({ tab, template, cards, templates }: { tab: Tab; template: TabT
       {cards.map((card) => (
         <CardForm key={card.id} card={card} titled template={templates.find((t) => t.id === card.template && !t._deleted)} />
       ))}
-      {!isViewer && <Button variant="ghost" size="sm" className="self-start" onClick={() => remove({ now, id: tab.id })}><Trash2 />Remove tab</Button>}
+      {!isViewer && <ConfirmRemove render={<Button variant="ghost" size="sm" className="self-start" />} title="Remove this tab?" description="Every card on it goes too, with any notes typed in them." onConfirm={() => remove({ now, id: tab.id })}><Trash2 />Remove tab</ConfirmRemove>}
     </div>
   );
 }

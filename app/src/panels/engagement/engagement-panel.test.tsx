@@ -103,6 +103,12 @@ test("a tab from a tab template goes on the meeting with its cards, and can be u
   expect(rows(app.device, "cards")).toHaveLength(2);
   expect(screen.queryByRole("button", { name: "Update to the latest" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Remove tab" }));
+  // It asks first: Cancel keeps everything.
+  const ask = await screen.findByRole("dialog", { name: "Remove this tab?" });
+  fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
+  expect(rows(app.device, "cards")).toHaveLength(2);
+  fireEvent.click(screen.getByRole("button", { name: "Remove tab" }));
+  fireEvent.click(within(await screen.findByRole("dialog", { name: "Remove this tab?" })).getByRole("button", { name: "Remove" }));
   expect(rows(app.device, "cards")).toHaveLength(0);
   expect(rows(app.device, "tabs")).toHaveLength(0);
 });

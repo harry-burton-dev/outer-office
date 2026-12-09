@@ -62,6 +62,7 @@ test("a user makes a rule of their own and removes it", async () => {
   expect(mine.textContent).toMatch(/Minister's moves.*A meeting moves · all principals · for information/);
   expect(within(mine).getByText("What this would have shown last week: 1")).toBeTruthy();
   fireEvent.click(within(mine).getByRole("button", { name: "Remove" }));
+  fireEvent.click(within(await screen.findByRole("dialog", { name: "Remove Minister's moves?" })).getByRole("button", { name: "Remove" }));
   expect(screen.queryByTestId("own-rule")).toBeNull();
 });
 

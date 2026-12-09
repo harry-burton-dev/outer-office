@@ -7,6 +7,7 @@ import { useCommand, useRecords } from "@trellis/framework";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
+import { ConfirmRemove } from "@/components/confirm-remove";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -78,7 +79,7 @@ function TemplateHeader({ template, run, readOnly, heading: Heading, nameLabel }
         <Input aria-label={nameLabel} className="flex-1 font-medium" value={name ?? template.name ?? ""} onChange={(e) => setName(e.target.value)} onBlur={saveName}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
       )}
-      {!readOnly && <Button variant="ghost" size="icon" aria-label={`Remove ${template.name}`} onClick={() => run.remove(template.id)}><Trash2 /></Button>}
+      {!readOnly && <ConfirmRemove render={<Button variant="ghost" size="icon" aria-label={`Remove ${template.name}`} />} title={`Remove ${template.name ?? "this template"}?`} description="Cards and tabs already made from it stay." onConfirm={() => run.remove(template.id)}><Trash2 /></ConfirmRemove>}
     </div>
   );
 }

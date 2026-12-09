@@ -21,6 +21,8 @@ Use shadcn components as they come: `sidebar`, `sheet`, `dialog`, `tabs`, `butto
 
 The calendar is FullCalendar's shadcn event calendar in the forma flavour. It takes its colours from the theme.
 
+Removing something the office typed (a tab, a card, a template, an alert rule) asks first, through `ConfirmRemove`: a dialog with Cancel and a destructive Remove. Tasks go to the bin instead, and diary changes have Undo.
+
 ## Colour
 
 - Theme tokens live in `app/src/index.css`, light and dark, and are used as Tailwind classes (`bg-event-firm`, `text-warning`).
