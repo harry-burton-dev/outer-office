@@ -43,6 +43,12 @@ export interface AppContextValue {
   /** The diary's colour scheme, shared by its views; one is always set. */
   scheme: SchemeId;
   setScheme(scheme: SchemeId): void;
+  /** The day the calendar views show (Diary, Timeline, Triage and Print), whichever principal; null follows today. */
+  diaryDate: string | null;
+  setDiaryDate(date: string | null): void;
+  /** The lens laid over the Diary, Timeline and Triage, whichever principal; null is none. */
+  lensId: string | null;
+  setLensId(lensId: string | null): void;
 }
 
 export const DEFAULT_TIMEZONE = "Europe/London";
@@ -95,6 +101,8 @@ export function AppProvider({ children }: { children: ReactNode }): ReactElement
   const principals = useActivePrincipals();
   const [chosen, setChosen] = useState<string | null>(null);
   const [scheme, setScheme] = useState<SchemeId>(DEFAULT_SCHEME);
+  const [diaryDate, setDiaryDate] = useState<string | null>(null);
+  const [lensId, setLensId] = useState<string | null>(null);
   const navigation = useNavigation();
   const timezone = useTimezone();
   const now = useNow();
@@ -102,8 +110,8 @@ export function AppProvider({ children }: { children: ReactNode }): ReactElement
   const isViewer = isViewerIn(people, user.id);
 
   const value = useMemo<AppContextValue>(
-    () => ({ ...navigation, principalId, choosePrincipal: setChosen, userId: user.id, isViewer, timezone, now, today: todayIn(timezone, now), scheme, setScheme }),
-    [navigation, principalId, user.id, isViewer, timezone, now, scheme],
+    () => ({ ...navigation, principalId, choosePrincipal: setChosen, userId: user.id, isViewer, timezone, now, today: todayIn(timezone, now), scheme, setScheme, diaryDate, setDiaryDate, lensId, setLensId }),
+    [navigation, principalId, user.id, isViewer, timezone, now, scheme, diaryDate, lensId],
   );
   return (
     <AppContext.Provider value={value}>

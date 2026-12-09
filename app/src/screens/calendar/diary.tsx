@@ -28,6 +28,7 @@ import type { SchemeId } from "@/domain/schemes";
 import { cardFieldsOf, cardsOn, isComplete, progressOf, valuesOf } from "@/domain/cards";
 import { LayerSwitch } from "./layer-switch";
 import { LensMenu } from "./lens-menu";
+import { useDiaryDate } from "./week-views";
 import { MoveDialog, proposedRows, type MoveTarget } from "./move-dialog";
 import { ProposeDialog } from "./propose-dialog";
 import { FilterMenu } from "./filter-menu";
@@ -136,7 +137,7 @@ const typing = (target: EventTarget | null): boolean =>
 
 /** `overview`: anchors hold the meetings inside them, and three or more in a half hour collapse into "+N Clashes". */
 export function Diary({ principalId, overview = false }: { principalId: string; overview?: boolean }) {
-  const { timezone, today, now, isViewer, openPanel, go, scheme } = useApp();
+  const { timezone, today, now, isViewer, openPanel, go, scheme, lensId, setLensId } = useApp();
   const chrome = useChrome();
   const office = useOffice();
   const events = useRecords("events");
@@ -153,8 +154,7 @@ export function Diary({ principalId, overview = false }: { principalId: string; 
     });
   }, [cards, templates]);
   const [view, setView] = useState<DiaryView>("week");
-  const [date, setDate] = useState(today);
-  const [lensId, setLensId] = useState<string | null>(null);
+  const [date, setDate] = useDiaryDate();
   const [layer, setLayer] = useState<Layer>("live");
   const [liveAlpha, setLiveAlpha] = useState(0.35);
   const [dialog, setDialog] = useState<Dialogs>(null);
@@ -173,6 +173,16 @@ export function Diary({ principalId, overview = false }: { principalId: string; 
   /** The entry with keyboard focus, whose hover card follows it. Hover itself is each card's own state. */
   const [cardFor, setCardFor] = useState<string | undefined>(undefined);
   const [lastSuggestion, setLastSuggestion] = useState<{ title: string; start: string } | null>(null);
+  // Switching principal keeps the day, view, lens, layer and filter, but not the last
+  // principal's Undo, status lines, open dialog or focused card.
+  const [shownFor, setShownFor] = useState(principalId);
+  if (shownFor !== principalId) {
+    setShownFor(principalId);
+    setLastMove(null);
+    setLastSuggestion(null);
+    setDialog(null);
+    setCardFor(undefined);
+  }
 
   // Only a lens reads the clock, so without one the minute tick leaves the diary alone.
   const lensNow = lensId ? now : null;
@@ -220,7 +230,7 @@ export function Diary({ principalId, overview = false }: { principalId: string; 
       date: day, zone: timezone, principal: principalId, events, overlays, clashes: liveClashes,
       dayStart: office?.dayStart || DEFAULT_DAY_START, dayEnd: office?.dayEnd || DEFAULT_DAY_END,
       longRunHours: office?.longRunHours, placeChangeMinutes: office?.placeChangeMinutes,
-    })} onClashes={() => go("triage")} />
+    })} onClashes={() => { setDate(day); go("triage"); }} />
   );
 
   // Lookups by id, built once per data change rather than scanned for each entry.

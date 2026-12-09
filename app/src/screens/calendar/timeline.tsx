@@ -8,6 +8,7 @@ import { dateIn, formatDay, formatTime } from "@/domain/dates";
 import { collisions } from "@/domain/lanes";
 import { fillOf } from "./event-face";
 import { hourSpan, packRows, positionOf, timedOn } from "./week-model";
+import { LensMenu } from "./lens-menu";
 import { useWeek, WeekNav, type WeekItem } from "./week-views";
 
 const ROW_PX = 28;
@@ -16,8 +17,8 @@ const labelPx = (title: string) => title.length * 6.5 + 14;
 
 /** `overview`: anchors hold the meetings inside them as pills, and three or more in a half hour collapse into "+N Clashes". */
 export function Timeline({ principalId, overview = false }: { principalId: string; overview?: boolean }) {
-  const { timezone, today, openPanel, scheme } = useApp();
-  const week = useWeek(principalId, null, overview);
+  const { timezone, today, openPanel, scheme, lensId, setLensId } = useApp();
+  const week = useWeek(principalId, overview);
   /** Collapsed clashes opened inline, by the id of the meeting they collapsed under. */
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const hold = (id: string) => week.data.faces.get(id)?.hold === true;
@@ -83,7 +84,7 @@ export function Timeline({ principalId, overview = false }: { principalId: strin
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-timeline="">
-      <WeekNav week={week} />
+      <WeekNav week={week}><LensMenu value={lensId} onChange={setLensId} /></WeekNav>
       <div className="min-h-0 flex-1 overflow-auto">
         <div className="grid min-w-[60rem] grid-cols-[7rem_1fr]">
           <div />

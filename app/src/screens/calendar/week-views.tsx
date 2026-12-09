@@ -1,6 +1,6 @@
 // What the Timeline and Triage views share: a week of the principal's live diary,
 // and the Today / previous / next bar that moves it.
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { useRecords } from "@trellis/framework";
 import { Button } from "@/components/ui/button";
 import { PrevNext, ToolbarTitle } from "@/components/event-calendar-toolbar";
@@ -27,14 +27,20 @@ export interface Week {
   dayEnd: string;
 }
 
-/** A week of the principal's live diary, with a lens laid over it when one is chosen, and anchors holding what is inside them in the Overview. */
-export function useWeek(principalId: string, lensId: string | null = null, overview = false): Week {
-  const { timezone, today, now } = useApp();
+/** The calendar views' shared day (app state), as a date and a setter: choosing today goes back to following today. */
+export function useDiaryDate(): [string, (date: string) => void] {
+  const { today, diaryDate, setDiaryDate } = useApp();
+  return [diaryDate ?? today, (date: string) => setDiaryDate(date === today ? null : date)];
+}
+
+/** A week of the principal's live diary at the shared day, with the shared lens laid over it, and anchors holding what is inside them in the Overview. */
+export function useWeek(principalId: string, overview = false): Week {
+  const { timezone, now, lensId } = useApp();
   const office = useOffice();
   const events = useRecords("events");
   const overlays = useRecords("overlays");
   const tags = useRecords("tags");
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useDiaryDate();
   const days = useMemo(() => weekDays(date), [date]);
   // Only a lens reads the clock, so without one the minute tick leaves the week alone.
   const lensNow = lensId ? now : null;

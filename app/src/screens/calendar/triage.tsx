@@ -30,9 +30,8 @@ type Dialogs = { kind: "move"; target: MoveTarget } | { kind: "propose"; day: st
 const keyOf = (c: Conflict) => c.ids.join(",");
 
 export function Triage({ principalId }: { principalId: string }) {
-  const { timezone, today, isViewer, openPanel, scheme } = useApp();
-  const [lensId, setLensId] = useState<string | null>(null);
-  const week = useWeek(principalId, lensId);
+  const { timezone, today, isViewer, openPanel, scheme, lensId, setLensId } = useApp();
+  const week = useWeek(principalId);
   const events = useRecords("events");
   const overlays = useRecords("overlays");
   const set = useRun(commands.overlaySet);

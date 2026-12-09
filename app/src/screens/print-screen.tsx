@@ -65,10 +65,12 @@ export function rangeOf(kind: SheetKind, date: string): { from: string; days: nu
 const weekDays = (days: readonly SheetDay[]): SheetDay[] => days.filter((d, i) => i < 5 || d.entries.length > 0);
 
 export function PrintScreen({ principalId }: { principalId: string }) {
-  const { today, timezone } = useApp();
+  const { today, timezone, diaryDate, setDiaryDate } = useApp();
   const principal = useRecord("principals", principalId);
   const [kind, setKind] = useState<SheetKind>("day");
-  const [date, setDate] = useState(() => openingDate(today));
+  // The day the calendar views show, when one was chosen there; otherwise the day a sheet usually wants.
+  const date = diaryDate ?? openingDate(today);
+  const setDate = (next: string) => setDiaryDate(next);
   const range = rangeOf(kind, date);
   const [overview, setOverview] = useState(false);
   const days = useSheetDays(principalId, range.from, range.days, overview);
