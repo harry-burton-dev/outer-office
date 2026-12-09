@@ -2,12 +2,11 @@
 // live, non-gone event, the marks on each, and the latest import line.
 import type { RowOf } from "@trellis/framework";
 import type { DiaryEvent } from "@/calendar/diary-model";
-import { isHoldTitle } from "@/domain/lanes";
 import { eventsForPrincipal, titleOf, type Event, type Overlay } from "@/domain/selectors";
 import { eventTags, type Tag } from "@/domain/tags";
 import { ARCHIVE_REASONS } from "@/domain/commands/overlay";
 import { LENS_COLOUR, lensFill, type Lens } from "@/domain/lenses";
-import { clashes, clashesByEvent, isInside, isMacro, overviewParents, type ClashSeverity } from "@/domain/clashes";
+import { clashes, clashesByEvent, isHold, isInside, isMacro, overviewParents, type ClashSeverity } from "@/domain/clashes";
 
 export type Mark = "Move proposed" | "Proposed" | "New" | "Gone from Outlook" | "Archived" | `Archived: ${string}` | "Flagged" | "Moved" | "Quiet" | "Outside its parent" | "Suggested";
 export type Proposal = RowOf<"proposals">;
@@ -120,8 +119,8 @@ const graveyardOf = (events: readonly Event[], principal: string, overlayOf: Rea
     .filter((e) => !e._deleted && e.principal === principal && (e.gone === true || isArchived(overlayOf.get(e.id))))
     .sort((a, b) => (a.start ?? "").localeCompare(b.start ?? ""));
 
-/** A proposed new meeting as a diary event row, so it is drawn like the rest. */
-const asEvent = (p: Proposal): Event => ({
+/** A proposed new meeting as a diary event row, so it is drawn like the rest. It counts as busy whatever its Show as. */
+export const proposalAsEvent = (p: Proposal): Event => ({
   id: newId(p.id), _deleted: false, _conflicts: {}, principal: p.principal, start: p.start, end: p.end, allDay: p.allDay,
   subject: p.subject, location: p.location, categories: p.categories, importance: p.importance, sensitivity: p.sensitivity,
   requiredAttendees: p.requiredAttendees, optionalAttendees: p.optionalAttendees,
@@ -137,7 +136,7 @@ export function diaryData(events: readonly Event[], overlays: readonly Overlay[]
   const overlayOf = new Map(overlays.filter((o) => !o._deleted).map((o) => [o.event ?? "", o]));
   const live = layerOn.proposals.filter((p) => !p._deleted && p.start && p.end);
   const proposalOf = new Map(live.filter((p) => p.kind !== "new" && p.event).map((p) => [p.event ?? "", p]));
-  const newOnes = live.filter((p) => p.kind === "new" && p.principal === principal).map(asEvent);
+  const newOnes = live.filter((p) => p.kind === "new" && p.principal === principal).map(proposalAsEvent);
   const { layer } = layerOn;
   const veil = layer === "proposed" ? 1 - Math.min(Math.max(layerOn.liveAlpha ?? 1, 0), 1) : 0;
   const base = layer === "graveyard"
@@ -178,7 +177,7 @@ export function diaryData(events: readonly Event[], overlays: readonly Overlay[]
     const layerMarks: Mark[] = e.masked === true ? [] : quiet ? ["Quiet"] : [...(outside(e) ? ["Outside its parent" as const] : []), ...marksFor(e, overlay)];
     const marks = [...lead, ...layerMarks].slice(0, MAX_MARKS);
     const face: EventFace = { title: titleOf(e), marks, tags: own, ownTags: overlay?.tags ?? "", ghost, proposed, archived };
-    if (e.showAs === "tentative" || overlay?.held === true || (e.masked !== true && isHoldTitle(e.subject ?? ""))) face.hold = true;
+    if (isHold(e, overlay)) face.hold = true;
     const clash = ghost ? undefined : clashOf.get(e.id);
     if (clash) face.clash = { severity: clash.severity, with: clash.with.map((other: string) => titleOf(realById.get(other) ?? e)) };
     const priority = overlay?.priority;
