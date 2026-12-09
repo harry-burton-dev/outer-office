@@ -24,6 +24,15 @@ describe("clashes", () => {
     expect(found).toEqual([{ first: "b", second: "c", severity: "hard", at: at("10:15") }]);
   });
 
+  test("a busy engagement titled \"Hold …\" clashes softly; \"Holdings\" and a masked one stay hard", () => {
+    const events = [
+      ev("a", at("09:00"), at("10:00")), ev("b", at("09:30"), at("10:30"), { subject: "Hold: sector call" }),
+      ev("c", at("11:00"), at("12:00")), ev("d", at("11:30"), at("12:30"), { subject: "Holdings review" }),
+      ev("e", at("13:00"), at("14:00")), ev("f", at("13:30"), at("14:30"), { subject: "Hold", masked: true }),
+    ];
+    expect(pairs(clashes(events, [], ZONE))).toEqual([["a", "b", "soft"], ["c", "d", "hard"], ["e", "f", "hard"]]);
+  });
+
   test("an engagement the office holds clashes softly, whatever Outlook shows", () => {
     const events = [ev("a", at("09:00"), at("10:00")), ev("b", at("09:30"), at("10:30"))];
     expect(pairs(clashes(events, [ov("b", { held: true })], ZONE))).toEqual([["a", "b", "soft"]]);

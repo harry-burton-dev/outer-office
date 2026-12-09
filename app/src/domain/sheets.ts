@@ -6,8 +6,8 @@ import { dateIn, addDays } from "./dates";
 import { cardFieldsOf, cardsOn, optionsOf, progressOf, valuesOf, type Card, type Template, type TemplateField } from "./cards";
 import { eventsForPrincipal, byOrder, type Event, type Overlay, type Task } from "./selectors";
 import { eventTags, type Tag } from "./tags";
-import { collisions, isHoldTitle } from "./lanes";
-import { isInside, overviewParents } from "./clashes";
+import { collisions } from "./lanes";
+import { isHold, isInside, overviewParents } from "./clashes";
 
 export const PRIVATE_TITLE = "Private, busy";
 
@@ -150,7 +150,7 @@ export function sheetDays(input: SheetInput): SheetDay[] {
     };
     const nested = new Set(on.filter((e) => parentOf(e) !== "").map((e) => e.id));
     const top = on.filter((e) => !nested.has(e.id));
-    const hold = (e: Event) => e.showAs === "tentative" || overlayOf.get(e.id)?.held === true || (e.masked !== true && isHoldTitle(e.subject ?? ""));
+    const hold = (e: Event) => isHold(e, overlayOf.get(e.id));
     const crowded = input.overview
       ? collisions(top.map((e) => ({ id: e.id, start: e.start ?? "", end: e.end ?? "", allDay: e.allDay === true, hold: hold(e) })))
       : undefined;

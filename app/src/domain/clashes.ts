@@ -2,9 +2,10 @@
 // over rows, worked out when read: the calendar marks, the day summary, the
 // clash wizard and the clash rule all use clashes() and nothing else.
 import { dateIn } from "./dates";
+import { isHoldTitle } from "./lanes";
 import type { Event, Overlay } from "./selectors";
 
-/** Hard: both busy, out of office or working elsewhere. Soft: either is tentative, or held by the office. Away: an all-day out-of-office day with a timed engagement. */
+/** Hard: both busy, out of office or working elsewhere. Soft: either is a hold (isHold). Away: an all-day out-of-office day with a timed engagement. */
 export type ClashSeverity = "hard" | "soft" | "away";
 export const CLASH_SEVERITIES: readonly ClashSeverity[] = ["hard", "soft", "away"];
 
@@ -25,6 +26,10 @@ const ms = (iso: string): number => Date.parse(iso);
 
 /** Free never clashes. Anything else Outlook can show (busy, tentative, out of office, working elsewhere) does. */
 export const occupies = (event: Event): boolean => event.showAs !== "free";
+
+/** A hold: shown as tentative in Outlook, held by the office, or titled "Hold …" (unless masked). Holds clash softly and are never Overview containers. */
+export const isHold = (e: Event, overlay?: Overlay): boolean =>
+  e.showAs === "tentative" || overlay?.held === true || (e.masked !== true && isHoldTitle(e.subject ?? ""));
 
 /** The live overlay of each event, by event id. */
 export const overlaysByEvent = (overlays: readonly Overlay[]): Map<string, Overlay> =>
@@ -54,7 +59,7 @@ export function clashes(events: readonly Event[], overlays: readonly Overlay[], 
   const overlayOf = overlaysByEvent(overlays);
   const parentOf = (e: Event) => overlayOf.get(e.id)?.parent ?? "";
   const linked = (a: Event, b: Event) => parentOf(a) === b.id || parentOf(b) === a.id;
-  const isTentative = (e: Event) => e.showAs === "tentative" || overlayOf.get(e.id)?.held === true;
+  const isTentative = (e: Event) => isHold(e, overlayOf.get(e.id));
   const eligible = inDiary(events, overlayOf).filter((e) => occupies(e) && overlayOf.get(e.id)?.quiet !== true);
   const byPrincipal = new Map<string, Timed[]>();
   for (const e of eligible) {
@@ -159,7 +164,6 @@ export const isMacro = (event: Event): boolean =>
  * tucked away. Containers go one level deep: one that sits inside
  * another hands its own contents up to it. Nothing is written.
  */
-const isHold = (e: Event, held = false): boolean => e.showAs === "tentative" || held || /^\s*hold\b/i.test(e.subject ?? "");
 const words = (title: string | undefined): Set<string> => new Set((title ?? "").toLowerCase().match(/[a-z]{4,}/g) ?? []);
 /** Whether `child` suggests it is part of `parent`: the same physical place, or a word of four or more letters in both titles. */
 function belongs(child: Event, parent: Event): boolean {
@@ -195,7 +199,7 @@ export function overviewParents(events: readonly Event[], overlays: readonly Ove
     }
     const holder = (sameDay.get(e.principal)?.get(dayOf.get(e.id) ?? "") ?? [])
       .filter((p) => p.id !== e.id && isInside(e, p) &&
-        length(p) > length(e) && !isHold(p, overlayOf.get(p.id)?.held === true) && (isMacro(p) || (length(p) >= 2 * length(e) && belongs(e, p))))
+        length(p) > length(e) && !isHold(p, overlayOf.get(p.id)) && (isMacro(p) || (length(p) >= 2 * length(e) && belongs(e, p))))
       .sort((a, b) => length(a) - length(b) || byStart(a, b))[0];
     if (holder) direct.set(e.id, holder.id);
   }

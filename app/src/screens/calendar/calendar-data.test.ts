@@ -70,7 +70,7 @@ describe("clashes, quiet, priority and links on the diary (OUT-84)", () => {
     expect(data.faces.get("c")?.clash).toEqual({ severity: "soft", with: ["b"] });
   });
 
-  test("holds, private blocks and reading or prep time are routine and recede; a hard clash outranks them (rack focus)", () => {
+  test("holds, private blocks and reading or prep time are routine and recede, even in a clash (rack focus)", () => {
     const data = diaryData([
       busy("Hold: sector call", "13:00", "14:00"), busy("maybe", "15:00", "16:00", { showAs: "tentative" }), busy("firm", "17:00", "18:00"),
       busy("Hold: x", "09:00", "10:00"), busy("y", "09:30", "10:30"),
@@ -78,7 +78,9 @@ describe("clashes, quiet, priority and links on the diary (OUT-84)", () => {
     ], [], "p1");
     const tone = (id: string) => toneOf(data.faces.get(id)!);
     expect([tone("Hold: sector call"), tone("maybe"), tone("firm"), tone("Reading time"), tone("secret")]).toEqual(["routine", "routine", "firm", "routine", "routine"]);
-    expect(tone("Hold: x")).toBe("clash");
+    // A busy "Hold …" is a hold, so it clashes softly and still recedes.
+    expect(data.faces.get("Hold: x")?.clash?.severity).toBe("soft");
+    expect(tone("Hold: x")).toBe("routine");
   });
 
   test("an engagement with an open suggestion is marked Suggested, first after its layer mark (D15)", () => {
