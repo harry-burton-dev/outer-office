@@ -1,7 +1,7 @@
 // Triage: the week as one stream, a day at a time, for clearing clashes. Each day
 // opens with its numbers (free time, first start to last end, clashes); each
-// meeting is one row; meetings that clash with one another sit in a red CONFLICT
-// bracket. The inspector beside it shows the chosen conflict: how long each pair
+// meeting is one row; meetings clashes() pairs sit in one bracket, coloured by
+// its worst clash. The inspector beside it shows the chosen clash: how long each pair
 // overlaps, who is in each meeting, and three fixes. None of them touches Outlook:
 // Keep A sets B quiet, Move B proposes a new time, and Convert B to hold has the
 // office treat B as a hold.
@@ -13,12 +13,12 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useApp } from "@/app/app-state";
 import { commands } from "@/domain/commands";
-import { clashes } from "@/domain/clashes";
+import { CLASH_SEVERITIES, clashes, type ClashSeverity } from "@/domain/clashes";
 import { formatDay, formatTime } from "@/domain/dates";
 import { daySummary } from "@/domain/day-summary";
 import { namesOf } from "@/domain/sheets";
 import { useRun } from "../tasks/use-run";
-import { fillOf } from "./event-face";
+import { CLASH_LABELS, CLASH_TONES, fillOf } from "./event-face";
 import { LensMenu } from "./lens-menu";
 import { MoveDialog, type MoveTarget } from "./move-dialog";
 import { ProposeDialog } from "./propose-dialog";
@@ -28,6 +28,11 @@ import { useWeek, WeekNav, type WeekItem } from "./week-views";
 type Dialogs = { kind: "move"; target: MoveTarget } | { kind: "propose"; day: string } | null;
 
 const keyOf = (c: Conflict) => c.ids.join(",");
+const plural = (one: string, many: string) => (n: number) => (n === 1 ? one : many);
+/** A day header's counts, worded as the day summary words them. */
+const DAY_COUNT: Record<ClashSeverity, (n: number) => string> = {
+  hard: plural("clash", "clashes"), soft: plural("soft clash", "soft clashes"), away: plural("clash with time away", "clashes with time away"),
+};
 
 export function Triage({ principalId }: { principalId: string }) {
   const { timezone, today, isViewer, openPanel, scheme, lensId, setLensId } = useApp();
@@ -45,7 +50,7 @@ export function Triage({ principalId }: { principalId: string }) {
     const days = week.days.map((day) => {
       const items = timedOn(week.entries, day, timezone);
       const counts = daySummary({ date: day, zone: timezone, principal: principalId, events, overlays, clashes: liveClashes, dayStart: week.dayStart, dayEnd: week.dayEnd }).clashes;
-      return { day, items: stream(items), numbers: telemetry(items, timezone, week.dayStart, week.dayEnd), clashCount: counts.hard + counts.soft + counts.away };
+      return { day, items: stream(items, liveClashes), numbers: telemetry(items, timezone, week.dayStart, week.dayEnd), counts };
     });
     const conflicts = days.flatMap((d) => d.items.flatMap((i) => (i.kind === "conflict" ? [{ day: d.day, conflict: i.conflict }] : [])));
     return { days, conflicts };
@@ -88,23 +93,25 @@ export function Triage({ principalId }: { principalId: string }) {
       </WeekNav>
       <div className="grid min-h-0 flex-1 grid-cols-[3fr_2fr] gap-4">
         <div className="min-h-0 overflow-auto" aria-label="Meetings by day">
-          {days.map(({ day, items, numbers, clashCount }) => (
+          {days.map(({ day, items, numbers, counts }) => (
             <section key={day} aria-label={formatDay(`${day}T12:00:00Z`, timezone)} data-day={day}>
               <h3 className="sticky top-0 z-10 border-b bg-background px-3 py-2 text-sm font-medium">
                 {formatDay(`${day}T12:00:00Z`, timezone)}
                 <span className="font-normal text-muted-foreground tabular-nums">
                   {` · ${duration(numbers.free)} free`}{numbers.first && ` · ${numbers.first}–${numbers.last}`}
-                  {clashCount > 0 && <span className="text-destructive">{` · ${clashCount} clash${clashCount === 1 ? "" : "es"}`}</span>}
+                  {CLASH_SEVERITIES.filter((s) => counts[s] > 0).map((s) => (
+                    <span key={s} className={CLASH_TONES[s].text}>{` · ${counts[s]} ${DAY_COUNT[s](counts[s])}`}</span>
+                  ))}
                 </span>
               </h3>
               {items.length === 0 && <p className="px-3 py-2 text-sm text-muted-foreground">Nothing timed.</p>}
               {items.map((item) =>
                 item.kind === "one" ? row(item.entry) : (
-                  <div key={keyOf(item.conflict)} role="group" aria-label={`Conflict ${clock(item.conflict.from, item.conflict.to)}`}
-                    className={`my-1 border border-destructive/60 bg-destructive/5 ${shown && keyOf(shown.conflict) === keyOf(item.conflict) ? "ring-2 ring-destructive/50" : ""}`}>
+                  <div key={keyOf(item.conflict)} role="group" aria-label={`${CLASH_LABELS[item.conflict.severity]} ${clock(item.conflict.from, item.conflict.to)}`}
+                    className={`my-1 border ${CLASH_TONES[item.conflict.severity].bracket} ${shown && keyOf(shown.conflict) === keyOf(item.conflict) ? "ring-2 ring-ring/50" : ""}`}>
                     <button type="button" onClick={() => setChosen(keyOf(item.conflict))} aria-pressed={shown !== undefined && keyOf(shown.conflict) === keyOf(item.conflict)}
-                      className="w-full px-3 py-1 text-left text-xs font-medium text-destructive tabular-nums outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">
-                      CONFLICT: {clock(item.conflict.from, item.conflict.to)}
+                      className={`w-full px-3 py-1 text-left text-xs font-medium tabular-nums outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 ${CLASH_TONES[item.conflict.severity].text}`}>
+                      {CLASH_LABELS[item.conflict.severity]}: {clock(item.conflict.from, item.conflict.to)}
                     </button>
                     {item.entries.map(row)}
                   </div>
@@ -119,8 +126,8 @@ export function Triage({ principalId }: { principalId: string }) {
           ) : (
             <div className="flex flex-col gap-4">
               <div>
-                <h3 className="text-sm font-medium">Conflict, {formatDay(shown.conflict.from, timezone)} {clock(shown.conflict.from, shown.conflict.to)}</h3>
-                <p className="text-xs text-muted-foreground">{conflicts.length} conflict{conflicts.length === 1 ? "" : "s"} this week. Choose a bracket to inspect it.</p>
+                <h3 className="text-sm font-medium">{CLASH_LABELS[shown.conflict.severity]}, {formatDay(shown.conflict.from, timezone)} {clock(shown.conflict.from, shown.conflict.to)}</h3>
+                <p className="text-xs text-muted-foreground">{conflicts.length} clash{conflicts.length === 1 ? "" : "es"} this week. Choose a bracket to inspect it.</p>
               </div>
               <ul className="flex flex-col gap-2">
                 {shown.conflict.ids.map((id) => {
@@ -145,7 +152,7 @@ export function Triage({ principalId }: { principalId: string }) {
                       <span className="text-muted-foreground">B </span>{titleOf(p.b)}
                     </p>
                     <p className="text-xs tabular-nums">
-                      Overlap {clock(p.from, p.to)} = {p.minutes} min
+                      <span className={CLASH_TONES[p.severity].text}>{CLASH_LABELS[p.severity]}</span> · Overlap {clock(p.from, p.to)} = {p.minutes} min
                     </p>
                     {!isViewer && b && (
                       <div className="flex flex-wrap gap-2">

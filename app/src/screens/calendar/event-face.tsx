@@ -10,6 +10,12 @@ import type { EventFace } from "./calendar-data";
 
 /** How each clash severity reads, for the edge's label and the hover text. */
 export const CLASH_LABELS: Record<ClashSeverity, string> = { hard: "Clash", soft: "Soft clash", away: "Clashes with time away" };
+/** Each severity's colour, as the day summary shows it: text, and a bracket's border and wash. */
+export const CLASH_TONES: Record<ClashSeverity, { text: string; bracket: string }> = {
+  hard: { text: "text-destructive", bracket: "border-destructive/60 bg-destructive/5" },
+  soft: { text: "text-warning", bracket: "border-warning/60 bg-warning/5" },
+  away: { text: "text-info", bracket: "border-info/60 bg-info/5" },
+};
 /** The clash edge's colour by severity: hard is the strongest. */
 
 /**

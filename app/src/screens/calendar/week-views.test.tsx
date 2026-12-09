@@ -69,7 +69,7 @@ describe("overview", () => {
 describe("triage view", () => {
   test("brackets the clash, shows the overlap and attendees, and Keep A sets B quiet", async () => {
     const app = await openTriage();
-    const conflict = screen.getByRole("group", { name: "Conflict 09:30–10:00" });
+    const conflict = screen.getByRole("group", { name: "Clash 09:30–10:00" });
     expect(within(conflict).getByText("Board pre-meet")).toBeTruthy();
     expect(within(conflict).getByText("Roundtable")).toBeTruthy();
     const inspector = screen.getByRole("complementary", { name: "Clash inspector" });
@@ -79,7 +79,7 @@ describe("triage view", () => {
     const principal = rows(app.device, "principals")[0]!.id;
     const b = idOf(app.device, "event", principal, "b");
     expect(rows(app.device, "overlays").find((o) => o.event === b)).toMatchObject({ quiet: true, held: false });
-    expect(screen.queryByRole("group", { name: /^Conflict/ })).toBeNull();
+    expect(screen.queryByRole("group", { name: /^(Soft clash|Clash) / })).toBeNull();
   });
 
   test("Convert B to hold has the office treat B as a hold; the clash turns soft and stays", async () => {
@@ -90,7 +90,7 @@ describe("triage view", () => {
     expect(rows(app.device, "overlays").find((o) => o.event === b)).toMatchObject({ held: true, quiet: false });
     const inspector = screen.getByRole("complementary", { name: "Clash inspector" });
     expect(within(inspector).getByRole("status").textContent).toContain("Outlook is unchanged");
-    // A held meeting still clashes, softly, so its bracket stays to be settled.
-    expect(screen.getByRole("group", { name: "Conflict 09:30–10:00" })).toBeTruthy();
+    // A held meeting still clashes, softly, so its bracket stays to be settled, in the soft clash colour.
+    expect(screen.getByRole("group", { name: "Soft clash 09:30–10:00" }).className).toContain("border-warning");
   });
 });
