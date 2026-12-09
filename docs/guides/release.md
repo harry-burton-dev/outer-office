@@ -43,6 +43,8 @@ git tag v0.2.0
 git push origin v0.2.0
 ```
 
+Without a terminal, start it from GitHub instead: **Actions** > **Release** > **Run workflow**, keep the branch on `main`, enter the version (such as `0.2.0`) and press **Run workflow**. The release creates the tag `v0.2.0` on `main`'s latest commit. It refuses a version that is already tagged.
+
 The release workflow sets the app's version from the tag, runs the tests, builds, signs, and publishes a GitHub Release with two files:
 
 | File | What it is |
