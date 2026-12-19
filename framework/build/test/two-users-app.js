@@ -11,11 +11,11 @@ export function dayFromToday(days) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: ZONE }).format(new Date(Date.now() + days * DAY_MS));
 }
 
-/** The Monday of the week the calendar opens on (on a Saturday or Sunday, the coming one), as YYYY-MM-DD. */
+/** The Monday of the week the calendar opens on: the week holding today, Monday to Sunday, as YYYY-MM-DD. */
 function openingMonday() {
   const today = new Date(`${dayFromToday(0)}T12:00:00Z`);
   const weekday = today.getUTCDay();
-  const shift = weekday === 6 ? 2 : weekday === 0 ? 1 : 1 - weekday;
+  const shift = weekday === 0 ? -6 : 1 - weekday;
   return new Date(today.getTime() + shift * DAY_MS).toISOString().slice(0, 10);
 }
 
